@@ -1,5 +1,8 @@
 import {fly, SHOT} from './flight.js';
 import {makeFeed} from './feed.js';
+import {CATS, PAGES, ANS, search} from './content.js';
+import {ASQ} from './asquith.js';
+import {CH, MB, vurl} from './chapters.js';
 import {drawRange, drawSide, drawFacePath} from './range.js';
 const $ = i => document.getElementById(i);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -9,18 +12,28 @@ const CUE = {
   fairway: ['Brush the grass', 'Picture the sole skimming the turf past the ball.', 'var(--gr)'],
   iron: ['Ball, then turf', 'Picture the divot starting in front of the ball.', 'var(--bl)'],
   wedge: ['Turn to the target', 'Picture your shirt buttons facing the target.', 'var(--ye)']};
-const VIDS = [
-  ['cues', 'One thought per club', 'The only thing to take on the course'],
-  ['address', 'Address, through your eyes', 'Lie angle, face aim, ball position'],
-  ['motion', 'Body motion', 'Hips and chest: load, return, stack, lead'],
-  ['release', 'The release', 'How the hands square and close the face'],
-  ['slot', 'The slot', 'Up steeper, down flatter, from behind'],
-  ['iron', 'Iron, full swing', 'Every position in slow motion'],
-  ['wedge', 'Wedge, full swing', 'Short, controlled, most shaft lean'],
-  ['fairway', 'Fairway wood, full swing', 'Off the ground, brushing the grass'],
-  ['driver', 'Driver, full swing', 'Wide, level hands, sweeping up'],
-  ['compare', 'Impact compared', 'Hands and shaft for three clubs'],
-  ['flight', 'Strike and ball flight', 'Where to hit it and why it curves']];
+const GROUPS = {today: 'Before you play', range: 'Driving range', miss: 'Fix my miss', grip: 'Grip, glove and tee', clubs: 'Learn the swing', body: 'Body', course: 'Play smarter'};
+const VIDS = [ // id, title, line, group. The feed plays them in this order.
+  ['warmup', 'Warm up before you play', 'Seven moves and why each one matters', 'today'],
+  ['range', 'Use the driving range', 'A 50-ball plan, mats, and taking it to the course', 'range'],
+  ['drills', 'Range drills', 'One drill for each miss', 'range'],
+  ['miss', 'Fix my miss', 'Slice, hook, pull, push, fat, thin, low, high', 'miss'],
+  ['grip', 'Grip and glove', 'Knuckles, and what glove wear tells you', 'grip'],
+  ['tee', 'Tee height', 'What it changes, club by club', 'grip'],
+  ['cues', 'One thought per club', 'The only thing to take on the course', 'clubs'],
+  ['address', 'Address, through your eyes', 'Lie angle, face aim, ball position', 'clubs'],
+  ['motion', 'Body motion', 'Hips and chest: load, return, stack, lead', 'clubs'],
+  ['release', 'The release', 'How the hands square and close the face', 'clubs'],
+  ['slot', 'The slot', 'Up steeper, down flatter, from behind', 'clubs'],
+  ['iron', 'Iron, full swing', 'Every position in slow motion', 'clubs'],
+  ['wedge', 'Wedge, full swing', 'Short, controlled, most shaft lean', 'clubs'],
+  ['fairway', 'Fairway wood, full swing', 'Off the ground, brushing the grass', 'clubs'],
+  ['driver', 'Driver, full swing', 'Wide, level hands, sweeping up', 'clubs'],
+  ['compare', 'Impact compared', 'Hands and shaft for three clubs', 'clubs'],
+  ['flight', 'Strike and ball flight', 'Where to hit it and why it curves', 'clubs'],
+  ['injury', 'What causes golf injuries', 'Back, shoulder, elbows, wrist', 'body'],
+  ['speed', 'Hand speed', 'Five exercises and a weekly plan', 'body'],
+  ['smart', 'Miss in the right place', 'Where to aim, and why', 'course']];
 const TX = [
   [1, 'Address', 'Bottom edge square, arms hanging, weight even.'],
   [1.3, 'Takeaway', 'Chest, arms and club move away together.'],
@@ -52,17 +65,16 @@ const say = async t => { if (voice) try { await voice.speak(t, {language: 'en'})
 
 /* ---------- learn ---------- */
 let done = store.get('done', {});
-function vids() {
-  $('vids').replaceChildren(...VIDS.map(([id, t, d], i) => {
-    const w = el('button', {className: 'w', onclick: () => watch(id)}, el('img', {src: `v/${id}.jpg`, alt: '', loading: 'lazy'}), el('span', {}, el('b', {textContent: `${i + 1}. ${t}`}), el('small', {textContent: d})));
-    const k = el('button', {className: 'd', textContent: done[id] ? 'Watched ✓' : 'Mark watched', onclick: () => mark(id, !done[id])});
-    k.setAttribute('aria-pressed', !!done[id]); return el('div', {}, w, k);
-  }));
-}
+const vrow = id => { const [, t, d] = VIDS.find(v => v[0] == id);
+  const w = el('button', {className: 'w', onclick: () => watch(id)}, el('img', {src: `v/${id}.jpg`, alt: '', loading: 'lazy'}), el('span', {}, el('b', {textContent: t}), el('small', {textContent: `${d}${CH[id] ? '. ' + mins(CH[id].n) : ''}`})));
+  const k = el('button', {className: 'd', textContent: done[id] ? 'Watched ✓' : 'Mark watched', onclick: () => mark(id, !done[id])}); k.setAttribute('aria-pressed', !!done[id]); return el('div', {}, w, k); };
+const mins = n => n < 100 ? `${Math.round(n / 5) * 5} seconds` : `${Math.floor(n / 60)} min ${String(Math.round(n % 60 / 5) * 5).padStart(2, '0')}`;
+function vids() { document.querySelectorAll('.vlist').forEach(b => b.replaceChildren(...b.dataset.ids.split(' ').map(vrow))); }
+const vlist = ids => { const b = el('div', {className: 'vlist'}); b.dataset.ids = ids.join(' '); b.replaceChildren(...ids.map(vrow)); return b; };
 async function mark(id, v) { done = {...done, [id]: v}; store.set('done', done); vids(); if (db) try { await db.doc('progress/main').set({done}); } catch {} }
 const feed = makeFeed($('watch'), VIDS, {onWatched: id => mark(id, true), isDone: id => !!done[id]});
-let openId = null;
-function watch(id) { openId = id; go('watch'); }
+let openId = null, openAt = 0;
+function watch(id, ch) { openId = id; openAt = ch ? (CH[id]?.at[ch] ?? 0) : 0; go('watch'); }
 
 /* ---------- one page per club ---------- */
 const INFO = {
@@ -76,28 +88,123 @@ const INFO = {
     miss: 'Thin or chunked', why: 'Your body stops and the wrists scoop.', fix: 'Keep your chest turning until the buttons face the target.', vid: 'wedge'}};
 let mine = store.get('mine', {}), page = null;
 const saveMine = (k, f, v) => { mine = {...mine, [k]: {...mine[k], [f]: v}}; store.set('mine', mine); if (db) db.doc('notes/' + k).set(mine[k]).catch(() => {}); };
-use('db').then(d => { if (d) for (const k of Object.keys(CLUBS)) d.doc('notes/' + k).onSnapshot(q => { if (q.exists && document.activeElement?.closest('#club') == null) { mine = {...mine, [k]: {...q.data()}}; if (page == k) openClub(k, false); else cards(); } }, () => {}); });
+use('db').then(d => { if (d) for (const k of Object.keys(CLUBS)) d.doc('notes/' + k).onSnapshot(q => { if (q.exists && document.activeElement?.closest('#club') == null) { mine = {...mine, [k]: {...q.data()}}; if (page == k) renderClub(k); else cards(); } }, () => {}); });
 const carry = k => Math.round(fly(SHOT[k]).carry / 5) * 5;
 function cards() {
-  $('cues').replaceChildren(...Object.keys(CUE).map(k => { const c = CUE[k], b = el('button', {onclick: () => openClub(k)}, el('span', {textContent: CLUBS[k]}), el('b', {textContent: c[0]}), el('small', {textContent: mine[k]?.carry ? `My carry: ${mine[k].carry} m` : c[1]})); b.firstChild.style.color = c[2]; return b; }));
+  document.querySelectorAll('.cues').forEach(box => box.replaceChildren(...Object.keys(CUE).map(k => { const c = CUE[k], b = el('button', {onclick: () => openClub(k)}, el('span', {textContent: CLUBS[k]}), el('b', {textContent: c[0]}), el('small', {textContent: mine[k]?.carry ? `My carry: ${mine[k].carry} m` : c[1]})); b.firstChild.style.color = c[2]; return b; })));
 }
 function openClub(k, scroll = true) {
+  if (scroll) return open('club:' + k);
+  renderClub(k);
+}
+function renderClub(k) {
   page = k; club = k; const c = CUE[k], q = INFO[k], ul = (t, a) => el('div', {}, el('h3', {textContent: t}), el('ul', {}, ...a.map(x => el('li', {textContent: x}))));
   const num = el('input', {id: 'myCarry', type: 'number', inputMode: 'numeric', min: 0, max: 350, value: mine[k]?.carry ?? '', placeholder: String(carry(k)), onchange: e => saveMine(k, 'carry', e.target.value)});
   const note = el('textarea', {id: 'myNote', rows: 3, value: mine[k]?.note ?? '', placeholder: 'What your coach told you, what worked today', oninput: e => saveMine(k, 'note', e.target.value)});
   const lab = (t, v, m) => el('button', {textContent: t, onclick: () => { s = 1; lie = aim = 0; if (v) view[m] = v; go(m); if (v == 'strike') { s = 7; } }});
   const h = el('h1', {textContent: c[0]}); h.style.color = c[2];
-  $('club').replaceChildren(el('button', {textContent: '‹ All clubs', onclick: closeClub}), el('p', {textContent: CLUBS[k], className: 'k'}), h, el('p', {textContent: c[1]}),
+  $('club').replaceChildren(back(), el('p', {textContent: CLUBS[k], className: 'k'}), h, el('p', {textContent: c[1]}),
     el('div', {className: 'acts'}, el('button', {className: 'go', textContent: 'Watch the swing', onclick: () => watch(q.vid)}), lab('Move it in 3D', 'face', 'swing')),
     ul('Set up', q.set), lab('See it through your eyes', 'eyes', 'setup'), ul('Swing', q.move),
     el('div', {}, el('h3', {textContent: 'Where to hit it'}), el('p', {textContent: STRIKE[k]})), lab('See the strike', 'strike', 'ball'),
     el('div', {className: 'miss'}, el('h3', {textContent: 'Common miss'}), el('p', {}, el('b', {textContent: q.miss})), el('p', {textContent: q.why}), el('p', {}, el('b', {textContent: 'Fix: '}), q.fix)), lab('See the ball flight', 'flight', 'ball'),
     el('div', {}, el('h3', {textContent: 'My numbers and notes'}), el('label', {className: 'my'}, el('span', {textContent: 'My carry (metres)'}), num), el('p', {className: 'dim', textContent: `A typical club golfer carries about ${carry(k)} m.`}), el('label', {className: 'my col'}, el('span', {textContent: 'My notes'}), note)));
-  $('home').hidden = true; $('club').hidden = false; if (scroll) $('learn').scrollTop = 0;
 }
-function closeClub() { page = null; $('club').hidden = true; $('home').hidden = false; cards(); $('learn').scrollTop = 0; }
+
+/* ---------- pages: every category, answer and course hole opens in the same place ---------- */
+const go2 = (t, fn, c = '') => el('button', {textContent: t, onclick: fn, className: c});
+const back = () => go2('‹ Back', () => history.state?.pg ? history.back() : show(null), 'bk');
+const list = (tag, a) => el(tag, {}, ...a.map(x => el('li', {textContent: x})));
+const play$ = (t, id, ch) => go2(t, () => watch(id, ch), 'go');
+let cur = null; const scrolls = {};
+function open(id) { scrolls[cur || 'home'] = $('learn').scrollTop; history.pushState({pg: id}, '', '#learn'); if (tab != 'learn') go('learn'); show(id); $('learn').scrollTop = 0; }
+addEventListener('popstate', e => { const id = e.state?.pg || null; if (tab != 'learn') go('learn'); show(id); $('learn').scrollTop = scrolls[id || 'home'] || 0; });
+function show(id) {
+  cur = id; page = null; $('home').hidden = !!id; $('club').hidden = !id; if (!id) { cards(); vids(); return; }
+  const [k, x] = id.split(':'); if (k == 'club') renderClub(x); else if (k == 'a') answer(x); else if (k == 'hole') hole(+x); else if (k == 'asquith') asquith(); else if (k == 'videos') allVideos(); else if (k == 'clubs') clubsPage(); else category(k);
+}
+const title = (t, d) => [el('h1', {textContent: t}), ...(d ? [el('p', {className: 'dim', textContent: d})] : [])];
+const aCard = id => { const e = ANS[id]; return go2('', () => open(e.g == 'asquith' ? 'asquith' : 'a:' + id), 'card'); };
+const ansCard = id => { const e = ANS[id], b = aCard(id); b.append(el('b', {textContent: e.t}), el('small', {textContent: e.a})); return b; };
+function category(id) {
+  const q = PAGES[id], out = [back(), ...title(q.t, q.d)];
+  if (q.list) out.push(el('div', {className: 'grid'}, ...q.list.map(a => { const b = aCard(a); b.append(el('b', {textContent: ANS[a].t.replace('Glove: ', 'Glove ')})); return b; })));
+  for (const c of q.s) {
+    const box = el('section', {}, el('h2', {textContent: c.h})); if (c.p) c.p.forEach(t => box.append(el('p', {textContent: t}))); if (c.ol) box.append(list('ol', c.ol)); if (c.ul) box.append(list('ul', c.ul));
+    if (c.table) box.append(c.tick ? ticks(c) : el('div', {className: 'tab'}, ...c.table.map(([a, b, v, ch]) => el('button', {onclick: () => watch(v, ch)}, el('span', {textContent: a}), el('b', {textContent: b})))));
+    if (c.guide) box.append(go2('', () => open('asquith'), 'card')), box.lastChild.append(el('b', {textContent: 'Asquith Golf Club'}), el('small', {textContent: '18 holes, par 70. Trouble, plan and better miss for each hole.'}));
+    const acts = el('div', {className: 'acts'}); if (c.go) acts.append(play$(...c.go)); if (c.to) acts.append(go2(c.to[0], () => open(c.to[1]))); if (acts.children.length) box.append(acts); out.push(box);
+  }
+  out.push(el('section', {}, el('h2', {textContent: 'Videos'}), vlist(q.v))); $('club').replaceChildren(...out);
+}
+function ticks(c) { // a session you can tick off; it clears itself the next day
+  const day = new Date().toDateString(); let st = store.get('tick-' + c.tick, {}); if (st.day != day) st = {day, on: {}};
+  return el('div', {className: 'tab'}, ...c.table.map(([a, b], i) => { const x = el('button', {onclick: () => { st.on[i] = !st.on[i]; store.set('tick-' + c.tick, st); x.setAttribute('aria-pressed', !!st.on[i]); m.textContent = st.on[i] ? '✓' : ''; }}), m = el('i', {textContent: st.on[i] ? '✓' : ''}); x.className = 'tk'; x.setAttribute('aria-pressed', !!st.on[i]); x.append(m, el('span', {textContent: a}), el('b', {textContent: b})); return x; }));
+}
+function ansBody(id) {
+  const e = ANS[id], k = [el('p', {textContent: e.a})]; if (e.now) k.push(el('h3', {textContent: e.pain ? 'What often helps' : e.g == 'miss' ? 'Try now' : 'Do this'}), list('ul', e.now)); if (e.fix) k.push(el('h3', {textContent: e.pain ? 'Longer term' : 'At the range'}), list('ul', e.fix));
+  if (e.ask) k.push(el('h3', {textContent: 'Ask yourself'}), el('p', {textContent: e.ask}));
+  if (e.pain) k.push(el('p', {className: 'warn', textContent: 'This is general golf information, not a diagnosis. Sharp pain, numbness, weakness, or pain that will not settle: stop and see a doctor or physio.'}));
+  const acts = el('div', {className: 'acts'}); if (e.club) acts.append(go2(`Open ${CLUBS[e.club].toLowerCase()} page`, () => open('club:' + e.club))); if (e.v) acts.prepend(play$('Watch this part', ...e.v)); if (e.v2) acts.append(go2(e.v2[0], () => watch(e.v2[1], e.v2[2]))); if (e.g == 'asquith') acts.append(go2('Open the course guide', () => open('asquith'), 'go')); k.push(acts); return k;
+}
+function answer(id) { const e = ANS[id]; $('club').replaceChildren(back(), ...title(e.t), ...ansBody(id), ...(PAGES[e.g] ? [go2(`More in ${PAGES[e.g].t}`, () => open(e.g))] : [])); }
+function clubsPage() { const c = el('div', {className: 'cues'}); $('club').replaceChildren(back(), ...title('Learn the swing', 'Tap a club for everything you need.'), c, el('section', {}, el('h2', {textContent: 'Videos'}), vlist(VIDS.filter(v => v[3] == 'clubs').map(v => v[0]))),
+  el('section', {}, el('h2', {textContent: 'Ten minutes, three times a week'}), list('ol', ['Watch one video twice. First follow the hands, then the clubface.', 'Copy it with ten very slow swings, no ball, in front of a mirror or window.', 'Film two swings: one from the front, one from behind your hands, phone at waist height.', 'Compare them in Check me. Fix one thing only, for the whole week.']))); cards(); }
+function allVideos() { $('club').replaceChildren(back(), ...title(`All ${VIDS.length} videos`), ...Object.entries(GROUPS).map(([g, t]) => el('section', {}, el('h2', {textContent: t}), vlist(VIDS.filter(v => v[3] == g).map(v => v[0]))))); }
+
+/* ---------- course guide ---------- */
+let tee = store.get('tee', 'm'), scores = store.get('asq', {});
+function asquith() {
+  const pick = el('div', {className: 'acts'}, ...[['m', 'Blue tees'], ['w', 'White tees']].map(([k, t]) => { const b = go2(t, () => { tee = k; store.set('tee', k); asquith(); }); b.setAttribute('aria-pressed', tee == k); return b; }));
+  const tot = ASQ.reduce((a, h) => a + h[tee], 0), n = Object.values(scores).filter(Boolean).length, over = ASQ.reduce((a, h, i) => a + (scores[i] ? scores[i] - h.p : 0), 0);
+  $('club').replaceChildren(back(), ...title('Asquith Golf Club', `Par 70, ${tot} m. Tree-lined and not long, so straight beats far.`), pick,
+    el('section', {}, el('h2', {textContent: 'How to score here'}), list('ul', ['Six par 3s: these decide your score. Middle of the green, one more club.', 'Water matters on 3, 4, 5, 6, 7, 11, 13 and 15.', 'Drivable-looking holes, 2 and 11: position first, not power.', 'Give yourself a bogey on 4, 7, 11 and 18, the four hardest. Take the pars elsewhere.', 'Sand is mostly short of the greens. Being short is the common mistake.'])),
+    el('section', {}, el('h2', {textContent: 'Hole by hole'}), el('div', {className: 'holes'}, ...ASQ.map((h, i) => { const b = go2('', () => open('hole:' + i)); b.innerHTML = `<b>${i + 1}</b><span>Par ${h.p}</span><small>${h[tee]} m</small>`; if (scores[i]) b.append(el('i', {textContent: scores[i]})); return b; }))),
+    ...(n ? [el('p', {textContent: `Your round: ${n} holes, ${over > 0 ? over + ' over par' : over < 0 ? -over + ' under par' : 'level par'}.`}), go2('Clear scores', () => { scores = {}; store.set('asq', scores); asquith(); })] : []),
+    el('p', {className: 'dim', textContent: 'Distances are from the published scorecard. Bunkers, ponds and hole shapes come from OpenStreetMap, © OpenStreetMap contributors, and may be out of date. Slopes and trees are not shown. Trust what you see on the day.'}));
+}
+function hole(i) {
+  const h = ASQ[i], L = h.l, y1 = L.at(-1)[1], all = [...L, ...h.b, ...h.a.flat()], x0 = Math.min(-45, ...all.map(q => q[0] - 15)), x1 = Math.max(45, ...all.map(q => q[0] + 15)), top = y1 - 34, H = 34 - y1 + 26, W = Math.max(x1 - x0, H * .62), X = (x0 + x1) / 2 - W / 2;
+  const pts = a => a.map(q => q.join()).join(' '), left = (a, b, c) => 0, bend = L.length > 2;
+  const len = L.slice(1).reduce((a, q, j) => a + Math.hypot(q[0] - L[j][0], q[1] - L[j][1]), 0), marks = []; if (h.p > 3) for (const m of [100, 150, 200]) { let r = m; for (let j = L.length - 1; j > 0; j--) { const d = Math.hypot(L[j][0] - L[j - 1][0], L[j][1] - L[j - 1][1]); if (r <= d) { marks.push([L[j][0] + (L[j - 1][0] - L[j][0]) * r / d, L[j][1] + (L[j - 1][1] - L[j][1]) * r / d, m]); break; } r -= d; } }
+  const f = H / 30, map = el('div', {className: 'map'});
+  map.innerHTML = `<svg viewBox="${X} ${top} ${W} ${H}" role="img" aria-label="Map of hole ${i + 1}"><rect x="${X}" y="${top}" width="${W}" height="${H}" fill="#1f4a38"/><polyline points="${pts(L)}" fill="none" stroke="#3f8a5c" stroke-width="${h.p == 3 ? 16 : 34}" stroke-linecap="round" stroke-linejoin="round"/>${h.a.map(a => `<polygon points="${pts(a)}" fill="#3a8fd8"/>`).join('')}<circle cx="${L.at(-1)[0]}" cy="${y1}" r="13" fill="#7fdc9b"/>${h.b.map(q => `<ellipse cx="${q[0]}" cy="${q[1]}" rx="6.5" ry="5" fill="#f0dca6"/>`).join('')}<polyline points="${pts(L)}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="${f * .1}" stroke-dasharray="${f * .35} ${f * .35}"/>${marks.map(m => `<circle cx="${m[0]}" cy="${m[1]}" r="${f * .22}" fill="#fff"/><text x="${m[0] + f * .5}" y="${m[1] + f * .3}" font-size="${f * .9}" fill="#fff" font-weight="700" font-family="Inter,sans-serif">${m[2]}</text>`).join('')}<path d="M${L.at(-1)[0]} ${y1}v${-f * 1.6}l${f * .9} ${f * .4}l${-f * .9} ${f * .4}" fill="#ff5d5d" stroke="#fff" stroke-width="${f * .1}"/><rect x="${-f * .4}" y="${-f * .3}" width="${f * .8}" height="${f * .6}" rx="${f * .1}" fill="#fff"/></svg>`;
+  const usual = store.get('usual', ''), row$ = (t, x, c = '') => el('div', {className: 'hr ' + c}, el('b', {textContent: t}), el('p', {textContent: x}));
+  const note = el('textarea', {rows: 2, ariaLabel: 'My note for this hole', placeholder: 'My note: club I hit, where I ended up', value: store.get('asqn', {})[i] || '', oninput: e => { const n = store.get('asqn', {}); n[i] = e.target.value; store.set('asqn', n); }});
+  const sc = el('div', {className: 'acts sc'}, el('span', {textContent: 'My score'}), ...[0, 1, 2, 3, 4].map(d => h.p - 1 + d).map(v => { const b = go2(String(v), () => { scores = {...scores, [i]: scores[i] == v ? 0 : v}; store.set('asq', scores); [...sc.querySelectorAll('button')].forEach(z => z.setAttribute('aria-pressed', scores[i] == +z.textContent)); }); b.setAttribute('aria-pressed', scores[i] == v); return b; }));
+  const club$ = clubFor(h), nav = el('div', {className: 'acts'}, ...(i ? [go2(`‹ Hole ${i}`, () => swap(i - 1))] : []), ...(i < 17 ? [go2(`Hole ${i + 2} ›`, () => swap(i + 1), 'go')] : []));
+  $('club').replaceChildren(back(), el('h1', {textContent: `Hole ${i + 1}`}), el('p', {className: 'dim', textContent: `Par ${h.p}. ${h[tee]} m. Index ${h.si}, where 1 is hardest.`}), el('p', {textContent: h.n[0]}), map, el('p', {className: 'dim key', textContent: 'White dots: metres left to the green. Yellow: sand. Blue: water.'}),
+    row$('Trouble', h.n[1]), row$('Plan', h.n[2]), row$('Better miss', h.n[3], 'ok'), ...(club$ ? [row$('With your numbers', club$)] : []), sc, note, nav);
+}
+const swap = i => { history.replaceState({pg: 'hole:' + i}, '', '#learn'); show('hole:' + i); $('learn').scrollTop = 0; };
+function clubFor(h) { // uses the carry distances typed in on the club pages
+  const have = Object.keys(CLUBS).filter(k => mine[k]?.carry > 0).map(k => [k, +mine[k].carry]).sort((a, b) => b[1] - a[1]); if (!have.length) return ''; const d = h[tee];
+  if (h.p == 3) { const c = have.filter(q => q[1] >= d - 5).pop(); return c ? `Your ${CLUBS[c[0]].toLowerCase()} carries ${c[1]} m. The card says ${d} m.` : `Your longest carry is ${have[0][1]} m and this is ${d} m. Play for the front, chip on.`; }
+  const rest = d - have[0][1]; return rest > 0 ? `A good ${CLUBS[have[0][0]].toLowerCase()} leaves about ${Math.round(rest / 5) * 5} m.` : '';
+}
+
+/* ---------- home: search box and categories ---------- */
+const PAIN = PAGES.body.list, box = $('q'), res = $('res');
+function find() {
+  const q = box.value.trim(); $('qx').hidden = !q; $('hub').hidden = !!q; res.hidden = !q; if (!q) return res.replaceChildren();
+  const r = search(q), hn = /\b(?:hole\s*)?(\d{1,2})(?:st|nd|rd|th)?\b/.exec(q), k = [];
+  if (/asquith/i.test(q) && hn && +hn[1] >= 1 && +hn[1] <= 18) k.push(go2('', () => open('hole:' + (hn[1] - 1)), 'card')), k[0].append(el('b', {textContent: `Asquith, hole ${+hn[1]}`}), el('small', {textContent: ASQ[hn[1] - 1].n[2]}));
+  if (r[0]?.id == 'bodymap') k.push(el('h2', {textContent: 'Where does it hurt?'}), el('div', {className: 'grid'}, ...PAIN.map(a => { const b = aCard(a); b.append(el('b', {textContent: ANS[a].t})); return b; })));
+  else if (r.length) { k.push(el('div', {className: 'best'}, el('h2', {textContent: ANS[r[0].id].t}), ...ansBody(r[0].id))); if (r.length > 1) k.push(el('h3', {textContent: 'Or did you mean'}), ...r.slice(1).map(x => ansCard(x.id))); }
+  else if (!k.length && q.length > 2) k.push(el('p', {textContent: 'I do not have an answer for that yet. Try what the ball does, or where it hurts. For example: "goes right", "hits the ground first", "sore elbow".'}), go2('See all misses', () => open('miss')));
+  if (askT && q.length > 5) k.push(claudeBox(q)); res.replaceChildren(...k);
+}
+let askT = null; use('sample').then(a => { askT = a; if (a && box.value) find(); });
+function claudeBox(q) {
+  const out = el('div', {className: 'best', hidden: true, style: 'white-space:pre-wrap'}), b = go2('Ask Claude about this', async () => { b.disabled = true; out.hidden = false; out.textContent = 'Thinking…';
+    try { const r = await askT([{role: 'user', content: `You are a careful golf coach inside a lesson app. A right-handed club golfer typed: "${q}". Answer in plain text under 90 words: what is probably happening, one thing to try now, one range drill. If it is about pain, do not diagnose; say what in golf commonly loads that area and when to see a doctor or physio. If it is not about golf, say so kindly.`}], {onText: z => out.textContent = z.text}); out.textContent = r.text; } catch { out.textContent = 'That did not go through. Try again in a minute.'; } b.disabled = false; });
+  return el('div', {}, b, out);
+}
+box.oninput = find; $('qx').onclick = () => { box.value = ''; find(); box.focus(); }; $('qf').onsubmit = e => { e.preventDefault(); box.blur(); };
+$('eg').replaceChildren(...['Keeps going right', 'Hitting the ground first', 'Lower back is sore', 'Good at range, bad on course'].map(t => go2(t, () => { box.value = t; find(); $('learn').scrollTop = 0; })));
+$('cats').replaceChildren(...CATS.map(([id, t, d, c, v]) => { const b = go2('', () => open(id), 'cat'); b.style.setProperty('--c', c); b.append(el('img', {src: `v/${v}.jpg`, alt: ''}), el('span', {}, el('b', {textContent: t}), el('small', {textContent: d}))); return b; }));
+$('allv').textContent = `All ${VIDS.length} videos`; $('allv').onclick = () => open('videos');
 cards();
-vids();
 
 /* ---------- 3D stage ---------- */
 async function load3d() {
@@ -107,7 +214,7 @@ async function load3d() {
   oc.enablePan = false; oc.minDistance = .2; oc.maxDistance = 10; oc.addEventListener('change', () => dirty = true);
   G3 = {...S, r, w, cam, oc, bg: w.sc.background}; $('load').remove(); new ResizeObserver(() => { size(); }).observe($('v')); size();
   let t0 = 0; r.setAnimationLoop(t => { const dt = Math.min(.05, (t - t0) / 1000); t0 = t; if (!isLab()) return;
-    if (play && !hold) { s = Math.min(10, s + dt * (s > 5.8 && s < 7.8 ? .15 : .38)); const q = $('sl'); if (q) q.value = s; draw(); if (s >= 10) { play = 0; controls(); } }
+    if (play && !hold) { s = Math.min(10, s + dt * (s > 5.8 && s < 7.8 ? .15 : .38) * pace); const q = $('sl'); if (q) q.value = s; draw(); if (s >= 10) { play = 0; controls(); } }
     if (anim > 0 && anim < 1) { anim = Math.min(1, anim + dt / 2.6); flight(); }
     if (dirty && is3d()) { r.render(w.sc, cam); dirty = false; } });
 }
@@ -158,7 +265,7 @@ function words() {
     else { $('n').textContent = media ? '' : 'Compare your swing'; F.textContent = ''; $('t').textContent = media ? `Model: ${t[1]}. Drag and pinch the model until it sits over you.` : 'Open a video or photo of your swing. It stays on your phone unless you ask Claude about a frame.'; }
   } else if (view.ball == 'strike') { $('n').textContent = CLUBS[club]; F.textContent = CUE[club][0]; F.className = 'ok'; $('t').textContent = STRIKE[club]; }
 }
-let voiceOn = false;
+let voiceOn = false, pace = 1;
 
 /* ---------- ball flight ---------- */
 function flight() {
@@ -178,12 +285,13 @@ const btn = (t, fn, c = '') => el('button', {textContent: t, onclick: fn, classN
 const listen = () => voice ? [btn('Listen', () => say(`${$('n').textContent}. ${$('f').textContent}. ${$('t').textContent}`))] : [];
 const row = (...k) => el('div', {className: 'row'}, ...k);
 function controls() {
-  chips('clubs', CLUBS, club, k => { club = k; controls(); setView(); if (!is3d()) hit(); }); chips('views', VIEWS[tab], view[tab], k => { view[tab] = k; if (k == 'strike') s = 7; controls(); setView(); if (!is3d()) hit(); });
+  chips('clubs', CLUBS, club, k => { club = k; controls(); setView(); if (!is3d()) hit(); }); chips('views', VIEWS[tab], view[tab], k => { view[tab] = k; if (k == 'strike') s = 7; controls(); setView(); hints(); if (!is3d()) hit(); });
   const C = $('ctl'); let k = [];
   if (tab == 'setup') k = [slider('Hand height', -12, 12, .5, -lie, v => { lie = -v; draw(); }), slider('Face aim', -14, 14, .5, aim, v => { aim = v; draw(); }), row(btn('Set it right', () => { lie = aim = 0; controls(); draw(); }, 'go'), ...listen())];
-  if (tab == 'swing') { const i = el('input', {type: 'range', id: 'sl', min: 1, max: 10, step: .002, value: s, ariaLabel: 'Swing position', oninput: e => { if (play) { play = 0; hold = false; voice?.stop?.(); pb.textContent = 'Play slow'; } s = +e.target.value; draw(); }});
-    const pb = btn(play ? 'Pause' : 'Play slow', () => { play = play ? 0 : 1; if (play && s > 9.98) s = 1; if (!play) { hold = false; voice?.stop?.(); } lastTx = ''; controls(); }, 'go'); const vb = btn('Voice', () => { voiceOn = !voiceOn; controls(); }); vb.setAttribute('aria-pressed', voiceOn);
-    k = [i, row(pb, ...(voice ? [vb] : []), ...[['Top', 4], ['Slot', 5], ['Shaft level', 6], ['Impact', 7], ['Release', 7.6]].map(([t, q]) => btn(t, () => { play = 0; s = q; controls(); draw(); })))]; }
+  if (tab == 'swing') { const i = el('input', {type: 'range', id: 'sl', min: 1, max: 10, step: .002, value: s, ariaLabel: 'Swing position', oninput: e => { if (play) { play = 0; hold = false; voice?.stop?.(); pb.textContent = 'Play'; } s = +e.target.value; draw(); }});
+    const pb = btn(play ? 'Pause' : 'Play', () => { play = play ? 0 : 1; if (play && s > 9.98) s = 1; if (!play) { hold = false; voice?.stop?.(); } lastTx = ''; controls(); }, 'go'); const vb = btn('Voice', () => { voiceOn = !voiceOn; controls(); }); vb.setAttribute('aria-pressed', voiceOn);
+    const sp = [[.5, 'Slower'], [1, 'Slow'], [3, 'Faster']].map(([v, t]) => { const b = btn(t, () => { pace = v; controls(); }); b.setAttribute('aria-pressed', pace == v); return b; });
+    k = [i, row(pb, ...sp, ...(voice ? [vb] : [])), row( ...[['Top', 4], ['Slot', 5], ['Shaft level', 6], ['Impact', 7], ['Release', 7.6]].map(([t, q]) => btn(t, () => { play = 0; s = q; controls(); draw(); })))]; }
   if (tab == 'ball') k = view.ball == 'strike' ? [slider('Move the club', 6.5, 7.3, .002, s, v => { s = v; draw(); }), row(btn('Impact', () => { s = 7; controls(); draw(); }, 'go'), ...listen())]
     : [slider('Clubface', -8, 8, .5, face, v => { face = v; anim = 0; flight(); }), slider('Swing path', -8, 8, .5, path, v => { path = v; anim = 0; flight(); }), row(btn('Hit it', hit, 'go'), ...[['Straight', 0, 0], ['Slice', 0, -6], ['Hook', 0, 6], ['Draw', 1.5, 4], ['Fade', -1.5, -4]].map(([t, a, b]) => btn(t, () => { face = a; path = b; controls(); hit(); })), ...listen())];
   if (tab == 'check') k = checkControls();
@@ -195,7 +303,7 @@ function hit() { anim = .001; if (matchMedia('(prefers-reduced-motion:reduce)').
 function openMedia(file) {
   if (!file) return; if (media) { URL.revokeObjectURL(media.src); media.remove(); } const vid = file.type.startsWith('video'); media = el(vid ? 'video' : 'img', {src: URL.createObjectURL(file)});
   if (vid) { media.muted = true; media.playsInline = true; media.setAttribute('playsinline', ''); media.preload = 'auto'; media.onloadedmetadata = () => { controls(); media.currentTime = .01; }; } else media.alt = 'Your swing photo';
-  $('v').prepend(media); Object.assign(ghost, {x: 0, y: 0, k: 1}); s = 1; controls(); draw();
+  $('v').prepend(media); Object.assign(ghost, {x: 0, y: 0, k: 1}); s = 1; controls(); draw(); hints();
 }
 const log = el('div', {id: 'log'}); let logs = [];
 use('db').then(d => d?.collection('checks').orderBy('at', 'desc').limit(10).onSnapshot(q => { logs = q.docs.map(x => x.data()); log.replaceChildren(...(logs.length ? [el('b', {textContent: 'Your past checks'})] : []), ...logs.map(x => el('p', {textContent: `${new Date(x.at).toLocaleDateString()}  ${x.what}\n${x.text}`}))); }, () => {}));
@@ -222,28 +330,43 @@ async function askClaude() {
   for (const t of ['pointerup', 'pointercancel']) v.addEventListener(t, e => P.delete(e.pointerId));
   v.addEventListener('wheel', e => { if (tab != 'check' || !media) return; e.preventDefault(); ghost.k = Math.max(.3, Math.min(4, ghost.k * Math.exp(-e.deltaY / 600))); draw(); }, {passive: false}); }
 
+/* ---------- picture hints: shown until the first touch, then remembered ---------- */
+const hand = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V4.8a1.6 1.6 0 0 1 3.2 0V10m0 0a1.5 1.5 0 0 1 3 0v1m0-.4a1.5 1.5 0 0 1 3 0v4.6A5.8 5.8 0 0 1 12.400 21c-2.300 0-3.500-1-4.700-2.900L5.200 14a1.500 1.500 0 0 1 2.500-1.600L9 14"/></svg>', pinch = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 10l7-7m0 0h-5m5 0v5M10 14l-7 7m0 0h5m-5 0v-5"/></svg>';
+const HINTS = {watch: [['up', hand, 'Swipe up for next'], ['tap', hand, 'Tap to pause']], model: [['side', hand, 'Drag to turn'], ['pin', pinch, 'Pinch to zoom']], check: [['side', hand, 'Drag the model'], ['pin', pinch, 'Pinch to fit you']]};
+function hint(kind, host, force) {
+  document.querySelectorAll('.hint').forEach(x => x.remove()); if (!kind || (!force && store.get('hint', {})[kind])) return;
+  const h = el('div', {className: 'hint'}, ...HINTS[kind].map(([c, i, t]) => { const d = el('div', {className: c}); d.innerHTML = i; d.append(el('span', {textContent: t})); return d; })); host.append(h);
+  const off = () => { host.removeEventListener('pointerdown', off, true); store.set('hint', {...store.get('hint', {}), [kind]: 1}); h.style.opacity = 0; setTimeout(() => h.remove(), 300); }; host.addEventListener('pointerdown', off, true);
+}
+const hintKind = () => tab == 'watch' ? 'watch' : tab == 'check' ? (media ? 'check' : null) : tab == 'learn' || !is3d() ? null : 'model';
+const helpBtn = go2('How to move it', () => hint(hintKind(), $('v'), true)); helpBtn.id = 'help'; $('v').append(helpBtn);
+const hints = () => { const k = hintKind(); helpBtn.hidden = !k || k == 'watch'; hint(k, k == 'watch' ? $('watch').querySelector('.stage') : $('v')); };
+
 /* ---------- navigation ---------- */
-const TABS = {learn: 'Clubs', watch: 'Watch', setup: 'Set up', swing: 'Swing', ball: 'Ball', check: 'Check me'};
+const TABS = {learn: 'Home', watch: 'Watch', setup: 'Set up', swing: 'Swing', ball: 'Ball', check: 'Check me'};
 async function go(t) {
-  tab = t; play = 0; hold = false; voice?.stop?.(); $('watch').hidden = t != 'watch'; $('learn').hidden = t != 'learn'; $('lab').hidden = !isLab(t); if (t == 'watch') { feed.open(openId); openId = null; } else feed.close(); if (media) media.hidden = t != 'check';
-  chips('nav', TABS, t, q => { if (q == 'learn' && tab == 'learn') closeClub(); go(q); }); if (location.hash.slice(1) != t) history.replaceState(null, '', '#' + t); if (!isLab(t)) return; if (t == 'ball' && view.ball == 'strike') s = 7; controls();
-  if (!G3) { try { await load3d(); } catch (e) { $('load').textContent = 'The 3D golfer could not load. Check your connection and reopen this page.'; console.error(e); return; } } size(); controls(); if (!is3d()) hit();
+  tab = t; play = 0; hold = false; voice?.stop?.(); $('watch').hidden = t != 'watch'; $('learn').hidden = t != 'learn'; $('lab').hidden = !isLab(t); if (t == 'watch') { feed.open(openId, openAt); openId = null; openAt = 0; } else feed.close(); if (media) media.hidden = t != 'check';
+  chips('nav', TABS, t, q => { if (q == 'learn' && tab == 'learn' && cur) { history.pushState(null, '', '#learn'); show(null); $('learn').scrollTop = 0; } go(q); }); if (location.hash.slice(1) != t) history.replaceState(t == 'learn' && cur ? {pg: cur} : null, '', '#' + t); if (!isLab(t)) return hints(); if (t == 'ball' && view.ball == 'strike') s = 7; controls();
+  if (!G3) { try { await load3d(); } catch (e) { $('load').textContent = 'The 3D golfer could not load. Check your connection and reopen this page.'; console.error(e); return; } } size(); controls(); hints(); if (!is3d()) hit();
 }
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS[h] && h != tab) go(h); });
 go(TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'learn'); window.__app = {go, openMedia};
 
 /* ---------- installed phone app: offline copy and install help (only in the home-screen version) ---------- */
 if (document.querySelector('link[rel=manifest]') && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // new content: the service worker fetches it quietly; this bar lets you switch to it
+  const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; const b = go2('New content is ready. Tap to update', () => location.reload(), 'go'); b.id = 'upd'; if (!$('upd')) document.body.prepend(b); });
   const box = $('phone'), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone; box.hidden = false;
-  const files = VIDS.flatMap(([id]) => [`v/${id}.mp4`, `v/${id}-p.jpg`, `v/${id}.jpg`]), line = el('p', {className: 'dim'});
-  const have = async () => { const c = await caches.open('golf-media'); let n = 0; for (const f of files) if (await c.match(f)) n++; return n; };
-  const b = el('button', {textContent: 'Save all videos for offline (35 MB)', onclick: async () => {
-    b.disabled = true; navigator.storage?.persist?.(); const c = await caches.open('golf-media'); let n = 0;
-    try { for (const f of files) { if (!(await c.match(f))) { const x = await fetch(f, {cache: 'no-store'}); if (!x.ok) throw 0; await c.put(f, x); } line.textContent = `Saving ${++n} of ${files.length}`; } line.textContent = 'Saved. Everything now works without signal.'; b.hidden = true; }
-    catch { line.textContent = 'Stopped: check your connection, then tap again. It carries on where it left off.'; b.disabled = false; } }});
-  have().then(n => { if (n == files.length) { b.hidden = true; line.textContent = 'Saved for offline.'; } }).catch(() => {});
-box.replaceChildren(el('h2', {textContent: 'On your phone'}), b, line);
+  const line = el('p', {className: 'dim'}), parts = id => [`v/${id}.mp4`, `v/${id}-p.jpg`, `v/${id}.jpg`];
+  const missing = async () => { const c = await caches.open('golf-media'), out = []; for (const [id] of VIDS) for (const f of parts(id)) if (!(await c.match(vurl(f)))) out.push(f); return out; };
+  const label = async () => { const m = await missing(), v = m.filter(f => f.endsWith('.mp4')), mb = v.reduce((a, f) => a + (MB[f.slice(2, -4)] || 3), 0); b.hidden = !m.length; b.textContent = v.length ? `Save ${v.length == VIDS.length ? 'all' : v.length} ${v.length == 1 ? 'video' : 'videos'} for offline (${Math.ceil(mb)} MB)` : 'Finish saving pictures'; line.textContent = m.length ? 'Text, search and the course guide already work without signal.' : 'Saved. Everything works without signal.'; };
+  const b = el('button', {textContent: 'Save videos for offline', onclick: async () => {
+    b.disabled = true; navigator.storage?.persist?.(); const c = await caches.open('golf-media'), m = await missing(); let n = 0;
+    try { for (const f of m) { line.textContent = `Saving ${++n} of ${m.length}`; const x = await fetch(vurl(f), {cache: 'no-store'}); if (!x.ok) throw 0; await c.put(vurl(f), x); } await label(); }
+    catch { line.textContent = 'Stopped: check your connection, then tap again. It carries on where it left off.'; } b.disabled = false; }});
+  label().catch(() => {});
+  box.replaceChildren(el('h2', {textContent: 'On your phone'}), b, line);
   if (!standalone) installer();
 }
 
