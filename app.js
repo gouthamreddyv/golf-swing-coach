@@ -243,7 +243,24 @@ if (document.querySelector('link[rel=manifest]') && 'serviceWorker' in navigator
     try { for (const f of files) { if (!(await c.match(f))) { const x = await fetch(f, {cache: 'no-store'}); if (!x.ok) throw 0; await c.put(f, x); } line.textContent = `Saving ${++n} of ${files.length}`; } line.textContent = 'Saved. Everything now works without signal.'; b.hidden = true; }
     catch { line.textContent = 'Stopped: check your connection, then tap again. It carries on where it left off.'; b.disabled = false; } }});
   have().then(n => { if (n == files.length) { b.hidden = true; line.textContent = 'Saved for offline.'; } }).catch(() => {});
-  const inst = el('button', {className: 'go', textContent: 'Install on this phone', hidden: true}); let ev = null;
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; inst.hidden = false; }); inst.onclick = () => ev?.prompt();
-  box.replaceChildren(el('h2', {textContent: 'On your phone'}), ...(standalone ? [] : [el('p', {textContent: 'iPhone: open in Safari, tap Share, then Add to Home Screen. Android: open in Chrome, tap the menu, then Install app.'}), inst]), b, line);
+box.replaceChildren(el('h2', {textContent: 'On your phone'}), b, line);
+  if (!standalone) installer();
+}
+
+/* One Install button at the top. Android opens the phone's own install box; iPhone has no such box, so it shows the two taps. */
+function installer() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), droid = /Android/.test(ua), url = location.origin + location.pathname;
+  const inside = droid ? /; wv\)/.test(ua) : ios && !/Safari\//.test(ua); // opened inside another app, which cannot install
+  const btn = el('button', {className: 'go', textContent: 'Install app'}), how = el('div', {hidden: true, className: 'how'}), bar = $('install');
+  const steps = (...k) => { how.replaceChildren(...k); how.hidden = false; };
+  const share = () => { const i = el('span', {className: 'ic'}); i.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>'; return i; };
+  const copy = el('button', {textContent: 'Copy link', onclick: async () => { try { await navigator.clipboard.writeText(url); copy.textContent = 'Copied'; } catch { copy.textContent = url; } }});
+  btn.onclick = async () => {
+    if (window.__install) { const q = window.__install; window.__install = null; q.prompt(); const r = await q.userChoice; if (r.outcome == 'accepted') bar.hidden = true; return; }
+    if (inside) return steps(el('p', {textContent: `This page is open inside another app. Open it in ${ios ? 'Safari' : 'Chrome'} first, then tap Install app.`}), el('div', {className: 'acts'}, el('a', {className: 'btn', textContent: ios ? 'Open in Safari' : 'Open in Chrome', href: ios ? 'x-safari-' + url : `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end`}), copy));
+    if (ios) return steps(el('p', {textContent: 'Apple does not let a button do this, so it takes two taps:'}), el('ol', {}, el('li', {}, 'Tap Share ', share(), ' in the browser bar. If you cannot see it, tap ⋯ first.'), el('li', {}, 'Scroll down and tap ', el('b', {textContent: 'Add to Home Screen'}), ', then Add.')));
+    steps(el('p', {textContent: droid ? 'If you installed it already, look for the Golf coach icon on your phone. Otherwise tap the ⋮ menu, then Install app.' : 'Open this page on your phone to install it there.'}), copy);
+  };
+  addEventListener('appinstalled', () => bar.hidden = true);
+  bar.replaceChildren(el('div', {}, el('b', {textContent: 'Put it on your phone'}), el('small', {textContent: 'Own icon, full screen, works offline'})), btn, how); bar.hidden = false;
 }
