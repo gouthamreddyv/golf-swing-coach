@@ -2,6 +2,8 @@
 
 A visual golf lesson app for a phone. Type a problem and get a short answer and the right video. It has 27 narrated slow-motion videos, a swing check that finds one main fault in your own video, pages for home practice, chipping, sand, putting, slopes and bad lies, warm-up, misses, range practice, grip and glove wear, tee height, body and pain, a hole-by-hole course guide, a 3D golfer, a ball-flight simulator and a screen for comparing your own swing video. Installs to the home screen and works offline.
 
+Five tabs: Home (what went wrong), Practise, Play (where is your ball), Learn, Check. Light by default, with a dark option in Settings. My distances turns your own wedge numbers into a club and a swing length.
+
 ## Run it
 
 It is a static site with no build step. Serve the folder over HTTPS (service workers need it), or locally:
@@ -12,7 +14,7 @@ Then open http://localhost:8080.
 
 ## Files
 
-- `content.js` every category, answer and the offline search. Add an answer here and the search finds it
+- `content.js` every category, answer, miss, guided routine, on-course situation and the offline search. Add an answer here and the search finds it
 - `asquith.js` course guide data (scorecard, bunkers, ponds, plan for each hole)
 - `chapters.js` video lengths, chapter starts, sizes, and `REV` for replacing a video
 - `app.js` home page, pages, 3D controls, offline saving
@@ -22,7 +24,7 @@ Then open http://localhost:8080.
 - `pose/` the body-finding engine and model, loaded only when the swing check is first used
 - `flight.js` ball flight, `range.js` range drawing
 - `sw.js` offline cache: raise `VERSION` after changing any app file
-- `v/` videos and posters
+- `v/` videos and posters, `t/` one still per video chapter
 
 Notes, distances and progress stay on the phone. Swing videos you open are never uploaded. The swing check runs on the phone too.
 

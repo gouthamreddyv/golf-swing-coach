@@ -1,9 +1,9 @@
 import {fly, SHOT} from './flight.js';
 import {makeFeed} from './feed.js';
 import {swingPage} from './coach.js';
-import {CATS, PAGES, ANS, SEE, search} from './content.js';
+import {CATS, PAGES, ANS, SEE, MISS, GUIDES, PLAY, search} from './content.js';
 import {ASQ} from './asquith.js';
-import {CH, MB, vurl} from './chapters.js';
+import {CH, MB, vurl, still} from './chapters.js';
 import {drawRange, drawSide, drawFacePath} from './range.js';
 const $ = i => document.getElementById(i);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -76,6 +76,7 @@ let done = store.get('done', {});
 const vrow = id => { const [, t, d] = VIDS.find(v => v[0] == id);
   const w = el('button', {className: 'w', onclick: () => watch(id)}, el('img', {src: `v/${id}.jpg`, alt: '', loading: 'lazy'}), el('span', {}, el('b', {textContent: t}), el('small', {textContent: `${d}${CH[id] ? '. ' + mins(CH[id].n) : ''}`})));
   const k = el('button', {className: 'd', textContent: done[id] ? 'Watched ✓' : 'Mark watched', onclick: () => mark(id, !done[id])}); k.setAttribute('aria-pressed', !!done[id]); return el('div', {}, w, k); };
+const pic = (id, ch, c = 'th', alt = '') => el('img', {src: still(id, ch), alt, loading: 'lazy', className: c});
 const mins = n => n < 100 ? `${Math.round(n / 5) * 5} seconds` : `${Math.floor(n / 60)} min ${String(Math.round(n % 60 / 5) * 5).padStart(2, '0')}`;
 function vids() { document.querySelectorAll('.vlist').forEach(b => b.replaceChildren(...b.dataset.ids.split(' ').map(vrow))); }
 const vlist = ids => { const b = el('div', {className: 'vlist'}); b.dataset.ids = ids.join(' '); b.replaceChildren(...ids.map(vrow)); return b; };
@@ -130,19 +131,19 @@ function open(id) { scrolls[cur || 'home'] = $('learn').scrollTop; history.pushS
 addEventListener('popstate', e => { const id = e.state?.pg || null; if (tab != 'learn') go('learn'); show(id); $('learn').scrollTop = scrolls[id || 'home'] || 0; });
 function show(id) {
   setTimeout(() => { const h = $('club').querySelector('h1'); document.title = (id && h ? h.textContent + ' | ' : '') + 'Golf swing coach'; if (id && h) { h.tabIndex = -1; h.focus({preventScroll: true}); } });
-  cur = id; page = null; $('home').hidden = !!id; $('club').hidden = !id; if (!id) { cards(); vids(); return; }
-  const [k, x] = id.split(':'); if (k == 'club') renderClub(x); else if (k == 'a') answer(x); else if (k == 'hole') hole(+x); else if (k == 'asquith') asquith(); else if (k == 'videos') allVideos(); else if (k == 'clubs') clubsPage(); else if (k == 'all') allAnswers(); else if (k == 'check') $('club').replaceChildren(back(), ...title('Check my swing', 'Finds the one thing to fix first.'), swingPage({el, open, watch, ANS, openMedia, go})); else category(k);
+  cur = id; page = null; $('home').hidden = !!id; $('club').hidden = !id; if (tab == 'learn') nav(); if (!id) { home(); vids(); return; } setTimeout(dress);
+  const [k, x] = id.split(':'); if (k == 'club') renderClub(x); else if (k == 'a') answer(x); else if (k == 'hole') hole(+x); else if (k == 'asquith') asquith(); else if (k == 'videos') allVideos(); else if (k == 'clubs') clubsPage(); else if (k == 'all') allAnswers(); else if (k == 'tab') HUB[x](); else if (k == 'm') miss(x); else if (k == 'guide') guide(x); else if (k == 'dist') distances(); else if (k == 'settings') settings(); else if (k == 'check') $('club').replaceChildren(...title('Check my swing'), swingPage({el, open, watch, ANS, openMedia, go, still}), go2('', () => { go('check'); }, 'card rw')), $('club').lastChild.append(el('span', {}, el('b', {textContent: 'Compare by eye'}), el('small', {textContent: 'Lay the model golfer over your own video'}))); else category(k);
 }
 const title = (t, d) => [el('h1', {textContent: t}), ...(d ? [el('p', {className: 'dim', textContent: d})] : [])];
-const aCard = id => { const e = ANS[id]; return go2('', () => open(e.g == 'asquith' ? 'asquith' : 'a:' + id), 'card'); };
-const ansCard = id => { const e = ANS[id], b = aCard(id); b.append(el('b', {textContent: e.t}), el('small', {textContent: e.a})); return b; };
+const aCard = id => { const e = ANS[id], b = go2('', () => open(e.g == 'asquith' ? 'asquith' : 'a:' + id), 'card pc'); if (e.v) b.append(pic(...e.v)); return b; };
+const ansCard = id => { const e = ANS[id], b = aCard(id); b.classList.add('rw'); b.append(el('span', {}, el('b', {textContent: e.t}), el('small', {textContent: e.a}))); return b; };
 function category(id) {
   const q = PAGES[id], out = [back(), ...title(q.t, q.d)];
   if (q.list) out.push(el('div', {className: 'grid'}, ...q.list.map(a => { const b = aCard(a); b.append(el('b', {textContent: ANS[a].t.replace('Glove: ', 'Glove ')})); return b; })));
   for (const c of q.s) {
     const box = el('section', {}, el('h2', {textContent: c.h})); if (c.p) c.p.forEach(t => box.append(el('p', {textContent: t}))); if (c.ol) box.append(list('ol', c.ol)); if (c.ul) box.append(list('ul', c.ul));
-    if (c.table) box.append(c.tick ? ticks(c) : el('div', {className: 'tab'}, ...c.table.map(([a, b, v, ch]) => el('button', {onclick: () => watch(v, ch)}, el('span', {textContent: a}), el('b', {textContent: b})))));
-    if (c.steps) box.append(...c.steps.map(([t, doit, why, v, ch], i) => el('div', {className: 'cause y'}, el('b', {textContent: `${i + 1}. ${t}`}), el('p', {textContent: doit}), el('p', {className: 'dim', textContent: why}), el('div', {className: 'acts'}, go2('Watch', () => watch(v, ch))))));
+    if (c.table) box.append(c.tick ? ticks(c) : el('div', {className: 'tab'}, ...c.table.map(([a, b, v, ch]) => el('button', {className: 'tp', onclick: () => watch(v, ch)}, pic(v, ch), el('span', {}, a, el('b', {textContent: b}))))));
+    if (c.steps) box.append(...c.steps.map(([t, doit, why, v, ch], i) => el('div', {className: 'cause y'}, pic(v, ch, 'big'), el('b', {textContent: `${i + 1}. ${t}`}), el('p', {textContent: doit}), el('p', {className: 'dim', textContent: why}), el('div', {className: 'acts'}, go2('Watch', () => watch(v, ch))))));
     if (c.myth) box.append(...c.myth.map(([t, x]) => el('div', {className: 'cause'}, el('b', {className: 'no', textContent: t}), el('p', {textContent: x}))));
     if (c.ext) box.append(...c.ext.map(([t, x, href]) => el('a', {className: 'card', href, target: '_blank', rel: 'noopener'}, el('b', {textContent: t}), el('small', {textContent: x}))));
     if (c.guide) box.append(go2('', () => open('asquith'), 'card')), box.lastChild.append(el('b', {textContent: 'Asquith Golf Club'}), el('small', {textContent: '18 holes, par 70. Trouble, plan and better miss for each hole.'}));
@@ -154,26 +155,109 @@ function ticks(c) { // a session you can tick off; it clears itself the next day
   const day = new Date().toDateString(); let st = store.get('tick-' + c.tick, {}); if (st.day != day) st = {day, on: {}};
   return el('div', {className: 'tab'}, ...c.table.map(([a, b], i) => { const x = el('button', {onclick: () => { st.on[i] = !st.on[i]; store.set('tick-' + c.tick, st); x.setAttribute('aria-pressed', !!st.on[i]); m.textContent = st.on[i] ? '✓' : ''; }}), m = el('i', {textContent: st.on[i] ? '✓' : ''}); x.className = 'tk'; x.setAttribute('aria-pressed', !!st.on[i]); x.append(m, el('span', {textContent: a}), el('b', {textContent: b})); return x; }));
 }
+const PLAYIC = '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const hero = (v, ch, label) => { const n = CH[v], sec = n ? Math.round((n.at[(ch || 0) + 1] ?? n.n) - n.at[ch || 0]) : 0, b = go2('', () => watch(v, ch), 'hero'); b.ariaLabel = `Play: ${label}`; const p = el('span', {className: 'pl'}); p.innerHTML = PLAYIC; b.append(pic(v, ch), p, el('span', {className: 'lb', textContent: `${label}${sec ? `, ${sec} seconds` : ''}`})); return b; };
+const more = (t, a) => el('details', {}, el('summary', {textContent: t}), list('ul', a));
 function ansBody(id) {
-  const e = ANS[id], acts = el('div', {className: 'acts'}), k = [el('p', {textContent: e.a}), ...(e.pic ? [el('p', {className: 'pic'}, el('i', {textContent: 'Picture it'}), e.pic)] : [])]; if (e.c) k.push(acts, causes(id)); if (e.now) k.push(el('h3', {textContent: e.g == 'miss' ? 'Try now' : 'Do this'}), list('ul', e.now)); if (e.fix) k.push(el('h3', {textContent: 'At the range'}), list('ul', e.fix));
-  if (e.ask) k.push(el('h3', {textContent: 'Ask yourself'}), el('p', {textContent: e.ask}));
-  if (e.pain) k.push(el('p', {className: 'dim', textContent: SEE}));
-  if (e.club) acts.append(go2(`Open ${CLUBS[e.club].toLowerCase()} page`, () => open('club:' + e.club))); if (e.v) acts.prepend(play$('Watch this part', ...e.v)); if (e.v2) acts.append(go2(e.v2[0], () => watch(e.v2[1], e.v2[2]))); if (e.g == 'asquith') acts.append(go2('Open the course guide', () => open('asquith'), 'go')); if (!e.c) k.push(acts); return k;
+  const e = ANS[id], k = []; if (e.pain) k.push(el('p', {className: 'warn', textContent: SEE})); if (e.v) k.push(hero(...e.v, e.c ? 'Watch this' : 'Watch how'));
+  if (e.pic) k.push(el('p', {className: 'say', textContent: e.pic})); k.push(el('p', {className: e.pic ? 'sub' : 'say', textContent: e.a}));
+  if (e.c) k.push(causes(id)); if (e.now && !e.c) k.push(el('div', {className: 'box'}, el('h3', {textContent: 'Do this'}), list('ol', e.now))); else if (e.now) k.push(more('Try now', e.now));
+  if (e.fix) k.push(more('At the range', e.fix)); if (e.ask) k.push(more('Ask yourself', [e.ask]));
+  const acts = el('div', {className: 'acts two'}); if (e.v2) acts.append(go2(e.v2[0], () => watch(e.v2[1], e.v2[2]))); if (e.club) acts.append(go2(`${CLUBS[e.club]} page`, () => open('club:' + e.club))); if (e.g == 'miss') acts.append(go2('On the course', () => open('a:rightnow'))); if (e.g == 'asquith') acts.append(go2('Course guide', () => open('asquith'))); if (id == 'pitch' || id == 'clubchoice') acts.append(go2('My distances', () => open('dist')));
+  if (acts.children.length) k.push(acts); return k;
 }
-// possible causes, tested one at a time; results stay on this phone
+// possible causes, tested one at a time; results stay on this phone. n: not it, t: trying it now, y: it helped
 let tried = store.get('tried', {});
 function causes(id) {
   let full = false; const box = el('div', {className: 'causes'}), draw = () => {
-    const T = tried[id] || {}, all = ANS[id].c.map((c, i) => [c, i]), next = all.find(([, i]) => !T[i])?.[1], good = all.some(([, i]) => T[i] == 'y');
-    const card = ([[why, check, fix], i]) => { const st = T[i], set = v => { tried = {...tried, [id]: {...T, [i]: st == v ? '' : v}}; store.set('tried', tried); draw(); };
-      const b = (t, v) => { const x = go2(t, () => set(v)); x.setAttribute('aria-pressed', st == v); return x; };
-      return el('div', {className: 'cause ' + (st || '')}, el('b', {textContent: why}), el('p', {}, el('i', {textContent: 'Check  '}), check), el('p', {}, el('i', {textContent: 'Try  '}), fix), el('div', {className: 'acts'}, b('Helped', 'y'), b(st ? 'No change' : 'No, next', 'n'))); };
-    const n = all.length, open1 = next == null ? [] : [card(all[next])], rest = all.filter(([, i]) => i != next).sort((x, y) => ({y: 0, n: 2}[T[x[1]]] ?? 1) - ({y: 0, n: 2}[T[y[1]]] ?? 1));
-    const more = go2(full ? 'Show one at a time' : `See all ${n} causes`, () => { full = !full; draw(); }), won = all.filter(([, i]) => T[i] == 'y');
-    box.replaceChildren(el('h3', {textContent: next == null ? 'You have tried them all' : `Check this first`}), ...(next == null ? [el('p', {className: 'dim', textContent: good ? 'Something helped. Keep doing it.' : ANS[id].pain ? 'None of these changed it, so it may not be golf. Rest it and get it looked at.' : 'None of these changed it. Film your swing, or ask your coach to look.'})] : []), ...open1, ...(full || next == null ? rest.map(card) : won.map(card)), more);
+    const T = tried[id] || {}, all = ANS[id].c.map((c, i) => [c, i]), n = all.length, now = all.find(([, i]) => T[i] == 't') || all.find(([, i]) => !T[i]), won = all.filter(([, i]) => T[i] == 'y');
+    const set = (i, v) => { const q = {...T}; if (v == 't') for (const x in q) if (q[x] == 't') q[x] = ''; q[i] = v; tried = {...tried, [id]: q}; store.set('tried', tried); store.set('carry', v == 'n' ? store.get('carry', null) : {id, i, v, d: Date.now()}); draw(); };
+    const b = (t, fn, c = '') => go2(t, fn, c);
+    const card = ([[why, check, fix], i], one) => { const st = T[i], on = st == 't' || st == 'y'; return el('div', {className: 'cause ' + (st == 'n' ? 'n' : st == 'y' ? 'y' : '')},
+      el('div', {className: 'top'}, el('span', {textContent: st == 'y' ? 'This helped' : st == 't' ? 'Trying this now' : st == 'n' ? 'Not this one' : one ? 'Check this first' : why}), el('span', {textContent: `${i + 1} of ${n}`})), el('h3', {textContent: on ? why : check}), el('p', {textContent: on || !one ? fix : 'Look before your next shot.'}),
+      el('div', {className: 'acts two'}, ...(st == 'y' ? [b('Start again', () => set(i, ''))] : st == 't' ? [b('It helped', () => set(i, 'y'), 'go'), b('No change', () => set(i, 'n'))] : st == 'n' ? [b('Try it after all', () => set(i, 't'))] : [b('Yes, fix it', () => set(i, 't'), 'go'), b('No, next', () => set(i, 'n'))]))); };
+    const end = !now ? [el('div', {className: 'cause'}, el('h3', {textContent: won.length ? 'Something helped. Keep doing it.' : 'You have checked them all'}), el('p', {textContent: won.length ? 'Give it two sessions before you change anything else.' : ANS[id].pain ? 'None of these changed it, so it may not be golf. Rest it and get it looked at.' : 'Film your swing, or ask your coach to look.'}), el('div', {className: 'acts two'}, ...(won.length || ANS[id].pain ? [] : [b('Check my swing', () => open('check'), 'go')]), b('Start again', () => { tried = {...tried, [id]: {}}; store.set('tried', tried); draw(); })))] : [];
+    box.replaceChildren(...won.map(c => card(c)), ...(now ? [card(now, true)] : []), ...end, ...(full ? all.filter(c => c != now && !won.includes(c)).map(c => card(c)) : []), go2(full ? 'Show one at a time' : `All ${n} causes`, () => { full = !full; draw(); }, 'lk'));
   }; draw(); return box;
 }
-function answer(id) { const e = ANS[id]; $('club').replaceChildren(back(), ...title(e.t), ...ansBody(id), ...(e.g == 'check' ? [go2('Check my swing', () => open('check'))] : []), ...(PAGES[e.g] ? [go2(`More in ${PAGES[e.g].t}`, () => open(e.g))] : [])); }
+function answer(id) { const e = ANS[id]; $('club').replaceChildren(back(), ...title(e.t.replace(/:.*/, e.g == 'miss' ? '' : '$&')), ...ansBody(id), ...(e.g == 'check' ? [go2('Check my swing', () => open('check'), 'lk')] : []), ...(PAGES[e.g] ? [go2(`More in ${PAGES[e.g].t}`, () => open(e.g), 'lk')] : [])); }
+// a miss from the home page: one page, with a switch when two misses look alike
+const seg = (opts, at, fn) => { const s = el('div', {className: 'seg'}, ...opts.map((t, i) => { const b = go2(t, () => { fn(i); [...s.children].forEach((x, j) => x.setAttribute('aria-pressed', i == j)); }); b.setAttribute('aria-pressed', i == at); return b; })); return s; };
+let missAt = {};
+function miss(k) { const [t, o] = MISS[k], body = el('div', {className: 'stack'}), draw = i => { missAt[k] = i; body.replaceChildren(...ansBody(o[i][1])); }; $('club').replaceChildren(back(), ...title(t), ...(o.length > 1 ? [seg(o.map(x => x[0]), missAt[k] || 0, draw)] : []), body); draw(missAt[k] || 0); }
+
+/* ---------- a guided routine: one step on the screen at a time ---------- */
+let gset = store.get('gset', {});
+function guide(k) {
+  const g = GUIDES[k], two = g.sets.length > 1; let at = two ? Math.min(gset[k] ?? 0, 1) : 0, i = 0; const body = el('div', {className: 'stack'});
+  const draw = () => { const L = g.sets[at][1], c = L[i];
+    if (!c) { const n = store.get('did', {}); n[k] = (n[k] || 0) + 1; n[k + 'd'] = Date.now(); store.set('did', n); body.replaceChildren(el('p', {className: 'num', textContent: 'Done'}), el('p', {className: 'say', textContent: n[k] == 1 ? 'First one finished. Three times a week is plenty.' : `That is ${n[k]} times now. Little and often works.`}), go2(k == 'warm' ? 'Out on the course' : 'Back to Practise', () => open(k == 'warm' ? 'tab:play' : 'tab:practise'), 'go wide'), go2('Do it again', () => { i = 0; draw(); }, 'wide')); return; }
+    const [t, feel, n, u, v, ch] = c; body.replaceChildren(hero(v, ch, 'Show me'), el('div', {className: 'dots', ariaHidden: 'true'}, ...L.map((_, j) => el('i', {className: j <= i ? 'on' : ''}))), el('p', {className: 'dim', textContent: `Step ${i + 1} of ${L.length}`}), el('h2', {textContent: t}), el('p', {textContent: feel}), el('p', {className: 'num'}, n, el('small', {textContent: ' ' + u})), el('div', {className: 'acts step'}, go2('Back', () => { i = Math.max(0, i - 1); draw(); }), go2(i == L.length - 1 ? 'Finish' : 'Done, next', () => { i++; draw(); $('learn').scrollTop = 0; }, 'go'))); };
+  $('club').replaceChildren(back(), ...title(g.t), ...(two ? [seg(g.sets.map(s => s[0]), at, j => { at = j; i = 0; gset = {...gset, [k]: j}; store.set('gset', gset); draw(); })] : []), body); draw();
+}
+
+/* ---------- the four main pages ---------- */
+const rowCard = (t, s, fn, img) => { const b = go2('', fn, 'card rw pc'); if (img) b.append(typeof img == 'string' ? el('span', {className: 'th nb', textContent: img}) : pic(...img)); b.append(el('span', {}, el('b', {textContent: t}), el('small', {textContent: s}))); return b; };
+const block = (t, ...k) => el('section', {}, ...(t ? [el('h2', {textContent: t})] : []), ...k);
+const pgrid = a => el('div', {className: 'grid'}, ...a.map(([t, fn, img]) => { const b = go2('', fn, 'card pc'); b.append(pic(...img), el('b', {textContent: t})); return b; }));
+let lieAt = 0;
+const HUB = {
+  practise() { const d = store.get('did', {}), n = d.home || 0; $('club').replaceChildren(...title('Practise'),
+    rowCard('Ten minutes at home', n ? `Done ${n} ${n == 1 ? 'time' : 'times'}. With a club, or nothing` : 'With a club, or with nothing', () => open('guide:home'), ['home', 2]), rowCard('Warm up', 'Five minutes before you play', () => open('guide:warm'), ['warmup', 3]),
+    block('At the range', rowCard('50-ball plan', 'A job for every ball', () => open('range'), ['range', 3]), pgrid([['Aim', () => watch('drills', 0), ['drills', 0]], ['Fat or thin', () => watch('drills', 1), ['drills', 1]], ['Slice', () => watch('drills', 2), ['drills', 2]], ['Hanging back', () => watch('drills', 4), ['drills', 4]]])),
+    block('Body', rowCard('Hand speed', 'Five exercises and a weekly plan', () => open('a:speed'), ['speed', 1]), rowCard('Aches and pains', 'What causes them, and what to try', () => open('body'), ['injury', 1])), block('More at home', rowCard('Feels to try', 'Grip, posture, turn and rhythm', () => open('home'), ['home', 1]))); },
+  play() { const box = el('div', {className: 'big'}), draw = i => { lieAt = i; const [, b, s, id] = PLAY[i], e = ANS[id]; box.replaceChildren(pic(...e.v, 'big'), el('h2', {textContent: b}), el('p', {textContent: s}), go2('Show me how', () => open('a:' + id), 'lk')); [...chips$.children].forEach((x, j) => x.setAttribute('aria-pressed', i == j)); };
+    const chips$ = el('div', {className: 'lies'}, ...PLAY.map(([t], i) => go2(t, () => draw(i)))), h = store.get('hole', 0);
+    $('club').replaceChildren(...title('Where is your ball?'), chips$, box, el('div', {className: 'warmbox'}, el('b', {textContent: 'Going wrong?'}), el('p', {textContent: 'Aim, then ball position, then hold it softer. One change, three shots.'})),
+      rowCard(`Asquith, hole ${h + 1}`, `Par ${ASQ[h].p}, ${ASQ[h][tee]} m. Open the plan`, () => open('hole:' + h), String(h + 1)), rowCard('All 18 holes', 'Course guide and your score', () => open('asquith'), ['smart', 2]), rowCard('Aim smarter', 'Miss in the right place', () => open('course'), ['smart', 1]), rowCard('My distances', 'Every club, and your wedges', () => open('dist'), ['chip', 4])); draw(lieAt); },
+  learn() { $('club').replaceChildren(...title('Learn'), rowCard('New to golf? Start here', 'Four things, in this order', () => open('a:startright'), ['truth', 1]),
+    block('One club at a time', pgrid(Object.keys(CLUBS).map(k => [CLUBS[k], () => open('club:' + k), ['address', {driver: 9, fairway: 8, iron: 1, wedge: 7}[k]]]))),
+    block('Near the green', pgrid([['Chip, pitch, sand', () => open('short'), ['chip', 2]], ['Putting', () => open('putting'), ['putt', 2]]])),
+    block('Know your stuff', pgrid([['Grip, glove, tee', () => open('grip'), ['grip', 0]], ['How clubs work', () => open('design'), ['design', 0]], ['What really works', () => open('works'), ['truth', 3]], ['Slopes, bad lies', () => open('lies'), ['lies', 1]]])),
+    block('Look closer', rowCard('3D golfer', 'Turn it, stop it, try it wrong', () => go('swing'), ['iron', 4]), rowCard(`All ${VIDS.length} videos`, 'Swipe through them', () => open('videos'), ['driver', 6]), rowCard(`All ${Object.keys(ANS).length} answers`, 'Everything, in one list', () => open('all'), ['cues', 3]))); }};
+const ROOT = {home: null, practise: 'tab:practise', play: 'tab:play', learn: 'tab:learn', check: 'check'};
+const SECT = {miss: 'home', body: 'home', home: 'practise', range: 'practise', today: 'practise', guide: 'practise', course: 'play', lies: 'play', asquith: 'play', hole: 'play', dist: 'play', check: 'check', settings: 'home', m: 'home'};
+function section() { if (tab == 'check') return 'check'; if (isLab()) return 'learn'; if (!cur) return 'home'; const [k, x] = cur.split(':'); return k == 'tab' ? x : k == 'a' ? SECT[ANS[x].g] || 'learn' : SECT[k] || 'learn'; }
+const IC = {home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', practise: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>', play: '<path d="M7 21V3l11 4.500L7 12M4 21h9"/>', learn: '<path d="M12 6c-2-2-5-2-8-1.500V19c3-.500 6-.500 8 1.500 2-2 5-2 8-1.500V4.500C17 4 14 4 12 6zM12 6v14"/>', check: '<path d="M4 7h11v10H4zM15 11l5-3v8l-5-3"/>'};
+function nav() { const s = section(); $('nav').replaceChildren(...Object.keys(ROOT).map(k => { const b = go2('', () => { const r = ROOT[k]; if (tab == 'learn' && cur == r) return $('learn').scrollTo({top: 0, behavior: 'smooth'}); if (r) return open(r); history.pushState(null, '', '#learn'); if (tab != 'learn') go('learn'); show(null); $('learn').scrollTop = 0; });
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg><span>${k[0].toUpperCase() + k.slice(1)}</span>`; if (k == s) b.setAttribute('aria-current', 'page'); return b; })); }
+// the page title and Back stay at the top while you scroll
+function dress() { const c = $('club'), h = c.querySelector(':scope > h1'), b = c.querySelector(':scope > .bk'); if (!h || c.querySelector('.bar')) return; const bar = el('div', {className: 'bar'}); c.prepend(bar); if (b) { b.textContent = ''; b.ariaLabel = 'Back'; b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'; bar.append(b); } bar.append(h); }
+
+/* ---------- my distances: clubs, and wedges by length of swing ---------- */
+const WG = [['pw', 'Pitching'], ['gw', 'Gap'], ['sw', 'Sand'], ['lw', 'Lob']], LEN = ['Short', 'Middle', 'Long'];
+function distances() {
+  let W = store.get('wedges', {}); const out = el('div', {className: 'stack', ariaLive: 'polite'}), num = (v, l, fn, ph = '–') => el('input', {type: 'number', inputMode: 'numeric', min: 0, max: 350, value: v ?? '', placeholder: ph, ariaLabel: l, onchange: e => fn(+e.target.value || '')});
+  const all = () => [...WG.flatMap(([k, t]) => LEN.map((l, i) => [W[k]?.[i], `${t} wedge, ${l.toLowerCase()} swing`])), ...Object.keys(CLUBS).filter(k => k != 'wedge').map(k => [mine[k]?.carry, `${CLUBS[k]}, full swing`])].filter(q => +q[0] > 0).map(q => [+q[0], q[1]]);
+  const ask = el('input', {type: 'number', inputMode: 'numeric', placeholder: '55', ariaLabel: 'How far is your shot, in metres'}), find = () => { const d = +ask.value, A = all().sort((x, y) => Math.abs(x[0] - d) - Math.abs(y[0] - d)); if (!d) return ask.focus(); if (!A.length) return out.replaceChildren(el('p', {className: 'say', textContent: 'Fill in a few boxes first.'}));
+    const [m, t] = A[0], g = Math.round(m - d); out.replaceChildren(el('div', {className: 'big'}, el('h2', {textContent: Math.abs(g) > 20 ? 'Nothing close yet' : t}), el('p', {textContent: Math.abs(g) > 20 ? `Your nearest is ${t.toLowerCase()} at ${m} m.` : g == 0 ? `Goes ${m} m. That is the one.` : `Goes ${m} m, so about ${Math.abs(g)} m ${g > 0 ? 'long. Hold it a little lower' : 'short'}.`}), ...(A[1] && Math.abs(A[1][0] - d) < 12 ? [el('p', {className: 'dim', textContent: `Or ${A[1][1].toLowerCase()}, ${A[1][0]} m.`})] : []))); };
+  ask.onkeydown = e => { if (e.key == 'Enter') { ask.blur(); find(); } };
+  const save = (k, i, v) => { W = {...W, [k]: Object.assign([...(W[k] || ['', '', ''])], {[i]: v})}; store.set('wedges', W); if (k == 'pw' && i == 2) saveMine('wedge', 'carry', v); };
+  $('club').replaceChildren(back(), ...title('My distances'), el('div', {className: 'askd'}, el('b', {textContent: 'How far is your shot?'}), ask, go2('Show me the club', find, 'go')), out,
+    block('Wedges', el('p', {textContent: 'How far back you go is how far it goes. Hit five balls for each box and write down the usual one, not the best one.'}), el('table', {className: 'wt'}, el('tr', {}, el('th', {textContent: 'Metres'}), ...LEN.map(l => el('th', {textContent: l}))), ...WG.map(([k, t]) => el('tr', {}, el('th', {textContent: t}), ...LEN.map((l, i) => el('td', {}, num(W[k]?.[i], `${t} wedge, ${l} swing, metres`, v => save(k, i, v))))))), go2('Watch: how far back', () => watch('chip', 5), 'lk')),
+    block('Full swings', el('div', {className: 'stack'}, ...['driver', 'fairway', 'iron'].map(k => el('label', {className: 'my'}, el('span', {textContent: k == 'iron' ? '7 iron' : CLUBS[k]}), num(mine[k]?.carry, `${CLUBS[k]} carry in metres`, v => saveMine(k, 'carry', v), String(carry(k)))))), el('p', {className: 'dim', textContent: 'How far it flies, not how far it rolls. These also set the course plan and the ball simulator.'})));
+}
+
+/* ---------- settings ---------- */
+const TH = ['light', 'dark', 'auto'], theme = v => { try { localStorage.setItem('theme', v); } catch {} window.__theme?.(); };
+let phoneBox = null, setupBox = null;
+function settings() { let v = 'light'; try { v = localStorage.getItem('theme') || 'light'; } catch {} $('club').replaceChildren(back(), ...title('Settings'), block('Look', seg(['Light', 'Dark', 'Like my phone'], Math.max(0, TH.indexOf(v)), i => theme(TH[i])), el('p', {className: 'dim', textContent: 'Light is easier to read in the sun.'})), ...(setupBox ? [setupBox] : []), ...(phoneBox && !phoneBox.hidden ? [phoneBox] : []),
+  block('About', el('p', {className: 'dim', textContent: 'Written and shown for a right-handed golfer. Positions and distances are typical values, not measurements of you. Your coach sees things a model cannot, so take questions to your lessons. Built for club golfers; low handicappers will get most from the 3D golfer, My distances and the course guide.'}), el('p', {className: 'dim', textContent: 'Your videos, notes, scores and distances stay on this phone.'}))); }
+
+/* ---------- home ---------- */
+const MP = { // small pictures drawn here so they stay sharp and follow the light or dark look
+  right: '<path class="d" d="M55 74V14"/><path class="f" d="M55 74C54 44 62 26 86 16"/><circle cx="87" cy="16" r="6.500"/>', left: '<path class="d" d="M55 74V14"/><path class="f" d="M55 74C56 44 48 26 24 16"/><circle cx="23" cy="16" r="6.500"/>',
+  fat: '<path class="g" d="M0 54h110v30H0z"/><path class="e" d="M18 54q17 20 36 0z"/><path class="s" d="M12 20l18 34"/><path class="ff" d="M26 60l16-5-7-13z"/><circle cx="76" cy="47" r="7"/>', thin: '<path class="g" d="M0 60h110v24H0z"/><circle cx="40" cy="49" r="11"/><path class="f" d="M6 34h26"/><path class="s" d="M60 50h32m0 0l-8-7m8 7l-8 7"/>',
+  low: '<path class="g" d="M0 62h110v22H0z"/><path class="f" d="M14 60Q50 36 92 58"/><circle cx="93" cy="56" r="6"/>', high: '<path class="g" d="M0 62h110v22H0z"/><path class="f" d="M22 60C32 6 60 2 72 50"/><circle cx="73" cy="54" r="6"/>'};
+function home() {
+  const c = store.get('carry', null), box = $('carry'), e = c && ANS[c.id], old = c && Date.now() - c.d > 60 * 864e5; let k;
+  if (e && !old) { const q = e.c[c.i]; k = rowCard(e.t.replace(/:.*/, '') + ': ' + q[0].toLowerCase(), c.v == 'y' ? 'This helped. Keep doing it' : 'Carry on. Did it help?', () => open('a:' + c.id), e.v); } else k = rowCard('Check my swing', 'Film it. See the one thing to fix', () => open('check'), ['iron', 4]);
+  k.classList.add('tint'); box.replaceChildren(k); cards();
+}
+$('misses').replaceChildren(...Object.keys(MISS).map(k => { const b = go2('', () => open('m:' + k), 'mp'); b.innerHTML = `<svg viewBox="0 0 110 84" preserveAspectRatio="xMidYMid slice" class="${k == 'right' || k == 'left' ? 'top' : ''}" aria-hidden="true">${MP[k]}</svg><b>${{thin: 'Topped, thin'}[k] || MISS[k][0]}</b>`; return b; }));
+$('allp').onclick = () => open('miss'); $('hurts').onclick = () => open('body'); $('gear').onclick = () => open('settings');
+$('hrow').replaceWith(rowCard('Ten minutes at home', 'With a club, or with nothing', () => open('guide:home'), ['home', 2]));
+
 function clubsPage() { const c = el('div', {className: 'cues'}); $('club').replaceChildren(back(), ...title('Learn the swing', 'Tap a club for everything you need.'), c, el('section', {}, el('h2', {textContent: 'Videos'}), vlist(VIDS.filter(v => v[3] == 'clubs').map(v => v[0]))),
   el('section', {}, el('h2', {textContent: 'Ten minutes, three times a week'}), list('ol', ['Watch one video twice. First follow the hands, then the clubface.', 'Copy it with ten very slow swings, no ball, in front of a mirror or window.', 'Film two swings: one from the front, one from behind your hands, phone at waist height.', 'Compare them in Check me. Fix one thing only, for the whole week.']))); cards(); }
 function allAnswers() { const T = {...Object.fromEntries(CATS.map(c => [c[0], c[1]])), clubs: 'Learn the swing'}; $('club').replaceChildren(back(), ...title('All answers'), ...Object.entries(T).map(([g, t]) => [t, Object.keys(ANS).filter(a => ANS[a].g == g)]).filter(q => q[1].length).map(([t, ids]) => el('section', {}, el('h2', {textContent: t}), el('div', {className: 'grid'}, ...ids.map(a => { const b = aCard(a); b.append(el('b', {textContent: ANS[a].t})); return b; }))))); }
@@ -191,6 +275,7 @@ function asquith() {
     el('p', {className: 'dim', textContent: 'Distances are from the published scorecard. Bunkers, ponds and hole shapes come from OpenStreetMap, © OpenStreetMap contributors, and may be out of date. Slopes and trees are not shown. Trust what you see on the day.'}));
 }
 function hole(i) {
+  store.set('hole', i);
   const h = ASQ[i], L = h.l, y1 = L.at(-1)[1], all = [...L, ...h.b, ...h.a.flat()], x0 = Math.min(-45, ...all.map(q => q[0] - 15)), x1 = Math.max(45, ...all.map(q => q[0] + 15)), top = y1 - 34, H = 34 - y1 + 26, W = Math.max(x1 - x0, H * .62), X = (x0 + x1) / 2 - W / 2;
   const pts = a => a.map(q => q.join()).join(' '), left = (a, b, c) => 0, bend = L.length > 2;
   const len = L.slice(1).reduce((a, q, j) => a + Math.hypot(q[0] - L[j][0], q[1] - L[j][1]), 0), marks = []; if (h.p > 3) for (const m of [100, 150, 200]) { let r = m; for (let j = L.length - 1; j > 0; j--) { const d = Math.hypot(L[j][0] - L[j - 1][0], L[j][1] - L[j - 1][1]); if (r <= d) { marks.push([L[j][0] + (L[j - 1][0] - L[j][0]) * r / d, L[j][1] + (L[j - 1][1] - L[j][1]) * r / d, m]); break; } r -= d; } }
@@ -232,11 +317,7 @@ function claudeBox(q) {
     try { const r = await askT([{role: 'user', content: `You are a careful golf coach inside a lesson app. A right-handed club golfer typed: "${q}". Answer in plain text under 90 words: two or three things that might be causing it, how to check each, and one change to try first. If it is about pain, stick to golf causes and changes, do not diagnose, and say to stop if it is sharp, numb or getting worse. If it is not about golf, say so kindly.`}], {onText: z => out.textContent = z.text}); out.textContent = r.text; } catch { out.textContent = 'That did not go through. Try again in a minute.'; } b.disabled = false; });
   return el('div', {}, b, out);
 }
-box.oninput = find; $('qx').onclick = () => { box.value = ''; find(); box.focus(); }; $('qf').onsubmit = e => { e.preventDefault(); box.blur(); };
-$('eg').replaceChildren(...['Keeps going right', 'Hitting the ground first', 'Going wrong right now', 'New to golf', 'Lower back is sore'].map(t => go2(t, () => { box.value = t; find(); $('learn').scrollTop = 0; })));
-$('cats').replaceChildren(...CATS.map(([id, t, d, c, v]) => { const b = go2('', () => open(id), 'cat'); b.style.setProperty('--c', c); b.dataset.c = id; b.append(el('img', {src: `v/${v}.jpg`, alt: ''}), el('span', {}, el('b', {textContent: t}), el('small', {textContent: d}))); return b; }));
-$('allv').textContent = `All ${VIDS.length} videos`; $('allv').onclick = () => open('videos'); $('allv').after(el('button', {className: 'wide', style: 'margin-top:8px', textContent: `All ${Object.keys(ANS).length} answers`, onclick: () => open('all')}));
-cards();
+box.oninput = find; $('qx').onclick = () => { box.value = ''; find(); box.focus(); }; box.onfocus = () => document.body.classList.add('typing'); addEventListener('pointerdown', e => { if (document.activeElement == box && !e.target.closest('#qf')) box.blur(); }, true); box.onblur = () => setTimeout(() => document.body.classList.remove('typing'), 120); $('qf').onsubmit = e => { e.preventDefault(); box.blur(); };
 
 /* ---------- 3D stage ---------- */
 async function load3d() {
@@ -319,14 +400,16 @@ const btn = (t, fn, c = '') => el('button', {textContent: t, onclick: fn, classN
 const listen = () => voice ? [btn('Listen', () => say(`${$('n').textContent}. ${$('f').textContent}. ${$('t').textContent}`))] : [];
 const row = (...k) => el('div', {className: 'row'}, ...k);
 const DRAW = {driver: 2.5, fairway: 2.5, iron: 1.5, wedge: .5}; // face that brings a draw back to the target
+const LAB = {setup: 'Set up', swing: 'Swing', ball: 'Ball'};
 function controls() {
+  { const h = $('lh'), b = go2('', () => history.length > 1 ? history.back() : go('learn'), 'bk'); b.ariaLabel = 'Back'; b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'; h.replaceChildren(b, tab == 'check' ? el('b', {textContent: 'Compare by eye'}) : seg(Object.values(LAB), Object.keys(LAB).indexOf(tab), i => go(Object.keys(LAB)[i]))); }
   chips('clubs', CLUBS, club, k => { club = k; controls(); setView(); if (!is3d()) hit(); }); chips('views', VIEWS[tab], view[tab], k => { view[tab] = k; if (k == 'strike') s = 7; controls(); setView(); hints(); if (!is3d()) hit(); });
   const C = $('ctl'); let k = [];
   if (tab == 'setup') k = [slider('Hand height', -12, 12, .5, -lie, v => { lie = -v; draw(); }), slider('Face aim', -14, 14, .5, aim, v => { aim = v; draw(); }), row(btn('Set it right', () => { lie = aim = 0; controls(); draw(); }, 'go'), ...listen())];
   if (tab == 'swing') { const i = el('input', {type: 'range', id: 'sl', min: 1, max: 10, step: .002, value: s, ariaLabel: 'Swing position', oninput: e => { if (play) { play = 0; hold = false; voice?.stop?.(); pb.textContent = 'Play'; } s = +e.target.value; draw(); }});
     const pb = btn(play ? 'Pause' : 'Play', () => { play = play ? 0 : 1; if (play && s > 9.98) s = 1; if (!play) { hold = false; voice?.stop?.(); } lastTx = ''; controls(); }, 'go'); const vb = btn('Voice', () => { voiceOn = !voiceOn; controls(); }); vb.setAttribute('aria-pressed', voiceOn);
-    const sp = [[.5, 'Slower'], [1, 'Slow'], [3, 'Faster']].map(([v, t]) => { const b = btn(t, () => { pace = v; controls(); }); b.setAttribute('aria-pressed', pace == v); return b; });
-    k = [i, row(pb, ...sp, ...(voice ? [vb] : [])), row( ...[['Top', 4], ['Slot', 5], ['Shaft level', 6], ['Impact', 7], ['Release', 7.6]].map(([t, q]) => btn(t, () => { play = 0; s = q; controls(); draw(); })))]; }
+    const P$ = [[.5, 'Slower'], [1, 'Slow'], [3, 'Faster']], sp = [btn('Speed: ' + P$.find(q => q[0] == pace)[1].toLowerCase(), () => { pace = P$[(P$.findIndex(q => q[0] == pace) + 1) % 3][0]; controls(); })];
+    k = [i, row(pb, ...sp, ...(voice ? [vb] : [])), el('div', {className: 'five'}, ...[['Start', 1], ['Top', 4], ['Down', 6], ['Hit', 7], ['Finish', 10]].map(([t, q]) => btn(t, () => { play = 0; s = q; controls(); draw(); })))]; }
   if (tab == 'ball') k = view.ball == 'strike' ? [slider('Move the club', 6.5, 7.3, .002, s, v => { s = v; draw(); }), row(btn('Impact', () => { s = 7; controls(); draw(); }, 'go'), ...listen())]
     : [slider('Clubface', -8, 8, .5, face, v => { face = v; anim = 0; flight(); }), slider('Swing path', -8, 8, .5, path, v => { path = v; anim = 0; flight(); }), row(btn('Hit it', hit, 'go'), ...[['Straight', 0, 0], ['Slice', 0, -6], ['Hook', 0, 6], ['Draw', DRAW[club], 4], ['Fade', -DRAW[club], -4]].map(([t, a, b]) => btn(t, () => { face = a; path = b; controls(); hit(); })), ...listen())];
   if (tab == 'check') k = checkControls();
@@ -381,24 +464,29 @@ const hints = () => { const k = hintKind(); helpBtn.hidden = !k || k == 'watch';
 const TABS = {learn: 'Home', watch: 'Watch', setup: 'Set up', swing: 'Swing', ball: 'Ball', check: 'Check me'};
 async function go(t) {
   if (t != 'watch') fromPage = false;
-  tab = t; play = 0; hold = false; voice?.stop?.(); $('watch').hidden = t != 'watch'; $('learn').hidden = t != 'learn'; $('lab').hidden = !isLab(t); if (t == 'watch') { feed.open(openId, openAt, openEnd, fromPage ? () => history.back() : null); openId = null; openAt = openEnd = 0; } else feed.close(); if (media) media.hidden = t != 'check';
-  chips('nav', TABS, t, q => { if (q == 'learn' && tab == 'learn' && cur) { history.pushState(null, '', '#learn'); show(null); $('learn').scrollTop = 0; } go(q); }); if (location.hash.slice(1) != t) history[t != 'learn' && location.hash.slice(1) == 'learn' ? 'pushState' : 'replaceState'](t == 'learn' && cur ? {pg: cur} : null, '', '#' + t); if (!isLab(t)) return hints(); if (t == 'ball' && view.ball == 'strike') s = 7; controls();
+  tab = t; play = 0; hold = false; voice?.stop?.(); $('watch').hidden = t != 'watch'; $('learn').hidden = t != 'learn'; $('lab').hidden = !isLab(t); if (t == 'watch') { feed.open(openId, openAt, openEnd, fromPage ? () => history.back() : () => go('learn')); openId = null; openAt = openEnd = 0; } else feed.close(); if (media) media.hidden = t != 'check';
+  nav(); document.body.classList.toggle('full', t == 'watch'); if (location.hash.slice(1) != t) history[t != 'learn' && location.hash.slice(1) == 'learn' ? 'pushState' : 'replaceState'](t == 'learn' && cur ? {pg: cur} : null, '', '#' + t); if (!isLab(t)) return hints(); if (t == 'ball' && view.ball == 'strike') s = 7; controls();
   if (!G3) { try { await load3d(); } catch (e) { $('load').textContent = 'The 3D golfer could not load. Check your connection and reopen this page.'; console.error(e); return; } } size(); controls(); hints(); if (!is3d()) hit();
 }
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS[h] && h != tab) go(h); });
-go(TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'learn'); window.__app = {go, openMedia};
+go('learn'); show(null); window.__app = {go, openMedia};
 
 /* ---------- installed phone app: offline copy and install help (only in the home-screen version) ---------- */
 if (document.querySelector('link[rel=manifest]') && 'serviceWorker' in navigator) {
   // new content: the service worker fetches it quietly; this bar lets you switch to it
   let touched = false; addEventListener('pointerdown', () => touched = true, {once: true, capture: true}); // nothing started yet: update by itself
   const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+  // Save the small step pictures quietly, so pages still have them with no signal.
+  navigator.serviceWorker.ready.then(() => setTimeout(async () => {
+    if (navigator.connection?.saveData || !navigator.serviceWorker.controller) return;
+    for (const u of new Set(Object.entries(CH).flatMap(([id, c]) => c.at.map((_, i) => still(id, i))))) { try { if (!await caches.match(u)) await (await fetch(u)).blob(); } catch { return; } }
+  }, 3000)).catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (!touched) return location.reload(); const b = go2('New content is ready. Tap to update', () => location.reload(), 'go'); b.id = 'upd'; if (!$('upd')) document.body.prepend(b); });
-  const box = $('phone'), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone; box.hidden = false;
-  const line = el('p', {className: 'dim'}), parts = id => [`v/${id}.mp4`, `v/${id}-p.jpg`, `v/${id}.jpg`];
-  const missing = async () => { const c = await caches.open('golf-media'), out = []; for (const [id] of VIDS) for (const f of parts(id)) if (!(await c.match(vurl(f)))) out.push(f); return out; };
+  const box = phoneBox = el('div', {id: 'phone'}), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone; box.hidden = false;
+  const line = el('p', {className: 'dim'}), parts = id => [`v/${id}.mp4`, `v/${id}-p.jpg`, `v/${id}.jpg`, ...CH[id].at.map((_, i) => still(id, i).replace(/\?.*/, ''))];
+  const missing = async () => { const c = await caches.open('golf-media'), out = []; for (const [id] of VIDS) for (const f of new Set(parts(id))) if (!(await c.match(vurl(f)))) out.push(f); return out; };
   const label = async () => { const m = await missing(), v = m.filter(f => f.endsWith('.mp4')), mb = v.reduce((a, f) => a + (MB[f.slice(2, -4)] || 3), 0); b.hidden = !m.length; b.textContent = v.length ? `Save ${v.length == VIDS.length ? 'all' : v.length} ${v.length == 1 ? 'video' : 'videos'} for offline (${Math.ceil(mb)} MB)` : 'Finish saving pictures'; line.textContent = m.length ? 'Text, search and the course guide already work without signal.' : 'Saved. Everything works without signal.'; };
-  const b = el('button', {textContent: 'Save videos for offline', onclick: async () => {
+  const b = el('button', {className: 'sec', textContent: 'Save videos for offline', onclick: async () => {
     b.disabled = true; navigator.storage?.persist?.(); const c = await caches.open('golf-media'), m = await missing(); let n = 0;
     try { for (const f of m) { line.textContent = `Saving ${++n} of ${m.length}`; const x = await fetch(vurl(f), {cache: 'no-store'}); if (!x.ok) throw 0; await c.put(vurl(f), x); } await label(); }
     catch { line.textContent = 'Stopped: check your connection, then tap again. It carries on where it left off.'; } b.disabled = false; }});

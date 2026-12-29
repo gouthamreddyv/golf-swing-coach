@@ -3,4 +3,7 @@ export const CH = {"home":{"n":92,"at":[0,8.6,19.47,29.17,37.73,45.9,56.73,65.47
 export const MB = {"home":2.5,"chip":1.5,"sand":1.4,"putt":1.2,"lies":2.4,"truth":1.7,"design":1.7,"warmup":2.5,"range":2.2,"drills":2.1,"miss":1.4,"grip":1.5,"tee":1.0,"cues":2.4,"address":1.8,"motion":2.7,"release":3.3,"slot":3.1,"iron":4.2,"wedge":3.6,"fairway":3.8,"driver":4.0,"compare":1.3,"flight":2.9,"injury":2.0,"speed":2.4,"smart":0.9};
 // Give a changed video a new number here, for example {iron: 2}. Phones then fetch the new one.
 export const REV = {"address":2,"sand":2,"putt":2,"lies":2,"design":2,"drills":2,"injury":2,"compare":2,"miss":2,"chip":2};
-export const vurl = f => { const r = REV[/v\/([a-z]+)/.exec(f)?.[1]]; return r ? f + '?r=' + r : f; };
+export const vurl = f => { const r = REV[/[vt]\/([a-z]+)/.exec(f)?.[1]]; return r ? f + '?r=' + r : f; };
+// Chapters that are a list, not a picture. Every other chapter has a still in t/, for example t/home-2.jpg.
+const LISTS = {"home":[0,9],"chip":[0,6],"sand":[6],"putt":[0,6],"lies":[0,7],"truth":[0,5],"design":[8],"warmup":[8],"range":[0,5,7,8,9],"drills":[5],"cues":[6],"speed":[6]};
+export const still = (id, ch = 0) => { const n = CH[id]?.at.length || 0, no = LISTS[id] || []; let i = Math.min(ch, n - 1); while (no.includes(i) && i < n - 1) i++; while (no.includes(i) && i > 0) i--; return vurl(`t/${id}-${i}.jpg`); };

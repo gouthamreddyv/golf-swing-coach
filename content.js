@@ -16,6 +16,20 @@ export const CATS = [
   ['body', 'Body and pain', 'What causes it, stretches, hand speed', 'var(--pk)', 'injury'],
   ['course', 'Play smarter', 'Miss in the right place. Asquith guide', 'var(--gr)', 'smart']];
 
+// The six pictures on Home. Two answers in one page means a switch at the top.
+export const MISS = {
+  right: ['Went right', [['Bends right', 'slice'], ['Straight right', 'push']]], left: ['Went left', [['Bends left', 'hook'], ['Straight left', 'pull']]],
+  fat: ['Ground first', [['Full shot', 'fat'], ['Chip', 'fatchip']]], thin: ['Topped or thin', [['Thin', 'thin'], ['Topped', 'top']]], low: ['Too low', [['Too low', 'low']]], high: ['Too high', [['High and short', 'high'], ['Sky ball', 'sky']]]};
+
+// Guided routines: title, feel, number, unit, video, chapter
+export const GUIDES = {
+  home: {t: 'Ten minutes at home', sets: [['No club', [['Touch the wall', 'Stand a shoe-length away. Push your hips back until they touch.', '10', 'slow touches', 'home', 2], ['Turn, arms crossed', 'Turn your back to the target, then your chest to it.', '10', 'each way', 'home', 4], ['Finish and hold', 'Belt to the target, back heel up. Hold for three seconds.', '10', 'times', 'home', 7]]],
+    ['I have a club', [['Grip', 'Two or three knuckles. Hold, let go, hold again.', '20', 'times', 'home', 1], ['Touch the wall', 'Stand a shoe-length away. Push your hips back until they touch.', '10', 'slow touches', 'home', 2], ['Turn, arms crossed', 'Turn your back to the target, then your chest to it.', '10', 'each way', 'home', 4], ['Slow-motion swing', 'Ten seconds for one swing. Clear the room first.', '5', 'swings, no ball', 'home', 5], ['Finish and hold', 'Belt to the target, back heel up. Hold for three seconds.', '10', 'times', 'home', 7], ['Putt over a coin', 'Put it one step away and roll the ball over it.', '20', 'balls', 'home', 8]]]]},
+  warm: {t: 'Warm up, five minutes', sets: [['', [['March', 'Big knees, swinging arms.', '1', 'minute', 'warmup', 0], ['Leg swings', 'Use a club as a walking stick.', '10', 'each leg', 'warmup', 1], ['Hip turns', 'Lean on the club. Chest still, hips turn underneath.', '10', 'each way', 'warmup', 2], ['Chest turns', 'Club across your shoulders. A little further each time.', '10', 'each way', 'warmup', 3], ['Split-stance turns', 'One foot in front. Turn over the front leg.', '8', 'each side', 'warmup', 4], ['Easy swings', 'Half speed first, then three quarters.', '10', 'swings', 'warmup', 7]]]]}};
+
+// Out on the course: button, big line, small line, answer
+export const PLAY = [['Uphill', 'More club. Aim right.', 'Shoulders match the slope. Swing up along it.', 'uphill'], ['Downhill', 'Less club. Aim left.', 'Ball a touch back. Follow it down the hill.', 'downhill'], ['Above feet', 'Grip down. Aim right.', 'Stand a little taller.', 'above'], ['Below feet', 'Stay down. Aim left.', 'Bend more. Swing easy.', 'below'], ['Rough', 'More loft. Get it out.', 'In light rough it can jump, so land it short.', 'rough'], ['Sand', 'Hit the sand, not the ball.', 'Face open, enter 5 cm behind it, keep swinging.', 'sandshot'], ['Near green', 'Chip it low.', 'Weight forward, rock your shoulders, let it roll.', 'chip'], ['On green', 'Think distance first.', 'Longer putt, longer stroke. Same rhythm.', 'puttset'], ['Trees', 'Take the widest gap.', 'Back to the fairway. One dropped shot, not three.', 'trees'], ['Bare, divot', 'Hit the ball first.', 'Ball back a touch, hands ahead.', 'bare'], ['Windy', 'More club, easy swing.', 'Into the wind: one or two more clubs.', 'wind'], ['First tee', 'Club you trust.', 'Two slow breaths out. Swing at 80 percent.', 'nerves']];
+
 export const SEE = 'Stop and get it checked if pain is sharp, will not settle, keeps getting worse, or comes with numbness or weakness.';
 
 export const PAGES = {

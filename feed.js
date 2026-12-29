@@ -15,7 +15,7 @@ export function makeFeed(root, vids, {onWatched, isDone}) {
   const bPlay = el('button', {className: 'go ico'}), bSound = el('button', {className: 'ico'}), bRep = el('button', {textContent: 'Repeat'});
   const speeds = [[.25, '¼×'], [.5, '½×'], [1, '1×'], [2, '2×']].map(([v, t]) => el('button', {textContent: t, ariaLabel: `Speed ${v}`, value: v, onclick: () => { rate = v; video.playbackRate = v; paint(); if (video.paused) play(); }}));
   const panel = el('div', {className: 'panel'}, el('div', {className: 'r1'}, bPlay, seek, bSound), el('div', {className: 'r2'}, ...speeds, bRep));
-  const bBack = el('button', {className: 'bk', textContent: '‹ Back', hidden: true, onclick: () => leave?.()}), stage = el('div', {className: 'stage'}, list, count, msg);
+  const bBack = el('button', {className: 'bk', textContent: '‹ Back', onclick: () => leave?.()}), stage = el('div', {className: 'stage'}, list, count, msg);
   stage.append(bBack); root.replaceChildren(stage, bar, panel);
   const paint = () => { bPlay.innerHTML = video.paused ? IC.play : IC.pause; bPlay.ariaLabel = video.paused ? 'Play' : 'Pause'; bSound.innerHTML = video.muted ? IC.off : IC.on; bSound.ariaLabel = video.muted ? 'Turn sound on' : 'Turn sound off'; speeds.forEach(b => b.setAttribute('aria-pressed', +b.value == rate)); bRep.setAttribute('aria-pressed', repeat); };
   const say = (t, fn) => { msg.hidden = !t; msg.textContent = t || ''; msg.onclick = fn || null; };
@@ -59,7 +59,7 @@ export function makeFeed(root, vids, {onWatched, isDone}) {
   new ResizeObserver(() => { if (on && at >= 0) goTo(at, false); }).observe(list);
   paint();
   return {
-    open(id, t = 0, e = 0, bk = null) { on = true; from = t; part = t; end = e0 = e; leave = bk; bBack.hidden = !bk; const i = id ? vids.findIndex(v => v[0] == id) : Math.max(0, at); if (i == at) { if (t) { video.currentTime = t; from = 0; } if (video.getAttribute('src')) play(); } else { goTo(i, false); activate(i); } },
+    open(id, t = 0, e = 0, bk = null) { on = true; from = t; part = t; end = e0 = e; leave = bk; const i = id ? vids.findIndex(v => v[0] == id) : Math.max(0, at); if (i == at) { if (t) { video.currentTime = t; from = 0; } if (video.getAttribute('src')) play(); } else { goTo(i, false); activate(i); } },
     close() { on = false; video.pause(); }
   };
 }
