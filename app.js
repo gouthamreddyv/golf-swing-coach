@@ -12,14 +12,16 @@ const CUE = {
   fairway: ['Brush the grass', 'Picture the sole skimming the turf past the ball.', 'var(--gr)'],
   iron: ['Ball, then turf', 'Picture the divot starting in front of the ball.', 'var(--bl)'],
   wedge: ['Turn to the target', 'Picture your shirt buttons facing the target.', 'var(--ye)']};
-const GROUPS = {today: 'Before you play', range: 'Driving range', miss: 'Fix my miss', grip: 'Grip, glove and tee', clubs: 'Learn the swing', body: 'Body', course: 'Play smarter'};
+const GROUPS = {works: 'What really works', today: 'Before you play', range: 'Driving range', miss: 'Fix my miss', grip: 'Grip, glove and tee', clubs: 'Learn the swing', body: 'Body', course: 'Play smarter'};
 const VIDS = [ // id, title, line, group. The feed plays them in this order.
+  ['truth', 'What really works', 'Five things that hold up, and tips to skip', 'works'],
   ['warmup', 'Warm up before you play', 'Seven moves and why each one matters', 'today'],
   ['range', 'Use the driving range', 'A 50-ball plan, mats, and taking it to the course', 'range'],
   ['drills', 'Range drills', 'One drill for each miss', 'range'],
   ['miss', 'Fix my miss', 'Slice, hook, pull, push, fat, thin, low, high', 'miss'],
   ['grip', 'Grip and glove', 'Knuckles, and what glove wear tells you', 'grip'],
   ['tee', 'Tee height', 'What it changes, club by club', 'grip'],
+  ['design', 'How your clubs work', 'Loft, curve, bounce, and how to use them', 'clubs'],
   ['cues', 'One thought per club', 'The only thing to take on the course', 'clubs'],
   ['address', 'Address, through your eyes', 'Lie angle, face aim, ball position', 'clubs'],
   ['motion', 'Body motion', 'Hips and chest: load, return, stack, lead', 'clubs'],
@@ -132,6 +134,9 @@ function category(id) {
   for (const c of q.s) {
     const box = el('section', {}, el('h2', {textContent: c.h})); if (c.p) c.p.forEach(t => box.append(el('p', {textContent: t}))); if (c.ol) box.append(list('ol', c.ol)); if (c.ul) box.append(list('ul', c.ul));
     if (c.table) box.append(c.tick ? ticks(c) : el('div', {className: 'tab'}, ...c.table.map(([a, b, v, ch]) => el('button', {onclick: () => watch(v, ch)}, el('span', {textContent: a}), el('b', {textContent: b})))));
+    if (c.steps) box.append(...c.steps.map(([t, doit, why, v, ch], i) => el('div', {className: 'cause y'}, el('b', {textContent: `${i + 1}. ${t}`}), el('p', {textContent: doit}), el('p', {className: 'dim', textContent: why}), el('div', {className: 'acts'}, go2('Watch', () => watch(v, ch))))));
+    if (c.myth) box.append(...c.myth.map(([t, x]) => el('div', {className: 'cause'}, el('b', {className: 'no', textContent: t}), el('p', {textContent: x}))));
+    if (c.ext) box.append(...c.ext.map(([t, x, href]) => el('a', {className: 'card', href, target: '_blank', rel: 'noopener'}, el('b', {textContent: t}), el('small', {textContent: x}))));
     if (c.guide) box.append(go2('', () => open('asquith'), 'card')), box.lastChild.append(el('b', {textContent: 'Asquith Golf Club'}), el('small', {textContent: '18 holes, par 70. Trouble, plan and better miss for each hole.'}));
     const acts = el('div', {className: 'acts'}); if (c.go) acts.append(play$(...c.go)); if (c.to) acts.append(go2(c.to[0], () => open(c.to[1]))); if (acts.children.length) box.append(acts); out.push(box);
   }
@@ -142,7 +147,7 @@ function ticks(c) { // a session you can tick off; it clears itself the next day
   return el('div', {className: 'tab'}, ...c.table.map(([a, b], i) => { const x = el('button', {onclick: () => { st.on[i] = !st.on[i]; store.set('tick-' + c.tick, st); x.setAttribute('aria-pressed', !!st.on[i]); m.textContent = st.on[i] ? '✓' : ''; }}), m = el('i', {textContent: st.on[i] ? '✓' : ''}); x.className = 'tk'; x.setAttribute('aria-pressed', !!st.on[i]); x.append(m, el('span', {textContent: a}), el('b', {textContent: b})); return x; }));
 }
 function ansBody(id) {
-  const e = ANS[id], k = [el('p', {textContent: e.a})]; if (e.c) k.push(causes(id)); if (e.now) k.push(el('h3', {textContent: e.g == 'miss' ? 'Try now' : 'Do this'}), list('ul', e.now)); if (e.fix) k.push(el('h3', {textContent: 'At the range'}), list('ul', e.fix));
+  const e = ANS[id], k = [el('p', {textContent: e.a}), ...(e.pic ? [el('p', {className: 'pic'}, el('i', {textContent: 'Picture it'}), e.pic)] : [])]; if (e.c) k.push(causes(id)); if (e.now) k.push(el('h3', {textContent: e.g == 'miss' ? 'Try now' : 'Do this'}), list('ul', e.now)); if (e.fix) k.push(el('h3', {textContent: 'At the range'}), list('ul', e.fix));
   if (e.ask) k.push(el('h3', {textContent: 'Ask yourself'}), el('p', {textContent: e.ask}));
   if (e.pain) k.push(el('p', {className: 'dim', textContent: SEE}));
   const acts = el('div', {className: 'acts'}); if (e.club) acts.append(go2(`Open ${CLUBS[e.club].toLowerCase()} page`, () => open('club:' + e.club))); if (e.v) acts.prepend(play$('Watch this part', ...e.v)); if (e.v2) acts.append(go2(e.v2[0], () => watch(e.v2[1], e.v2[2]))); if (e.g == 'asquith') acts.append(go2('Open the course guide', () => open('asquith'), 'go')); k.push(acts); return k;
@@ -213,7 +218,7 @@ function claudeBox(q) {
 }
 box.oninput = find; $('qx').onclick = () => { box.value = ''; find(); box.focus(); }; $('qf').onsubmit = e => { e.preventDefault(); box.blur(); };
 $('eg').replaceChildren(...['Keeps going right', 'Hitting the ground first', 'Lower back is sore', 'Good at range, bad on course'].map(t => go2(t, () => { box.value = t; find(); $('learn').scrollTop = 0; })));
-$('cats').replaceChildren(...CATS.map(([id, t, d, c, v]) => { const b = go2('', () => open(id), 'cat'); b.style.setProperty('--c', c); b.append(el('img', {src: `v/${v}.jpg`, alt: ''}), el('span', {}, el('b', {textContent: t}), el('small', {textContent: d}))); return b; }));
+$('cats').replaceChildren(...CATS.map(([id, t, d, c, v]) => { const b = go2('', () => open(id), 'cat'); b.style.setProperty('--c', c); b.dataset.c = id; b.append(el('img', {src: `v/${v}.jpg`, alt: ''}), el('span', {}, el('b', {textContent: t}), el('small', {textContent: d}))); return b; }));
 $('allv').textContent = `All ${VIDS.length} videos`; $('allv').onclick = () => open('videos');
 cards();
 

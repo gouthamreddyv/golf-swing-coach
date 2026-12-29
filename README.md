@@ -1,6 +1,6 @@
 # Golf swing coach
 
-A visual golf lesson app for a phone. Type a problem and get a short answer and the right video. It has 20 narrated slow-motion videos, pages for warm-up, misses, range practice, grip and glove wear, tee height, body and pain, a hole-by-hole course guide, a 3D golfer, a ball-flight simulator and a screen for comparing your own swing video. Installs to the home screen and works offline.
+A visual golf lesson app for a phone. Type a problem and get a short answer and the right video. It has 22 narrated slow-motion videos, pages for warm-up, misses, range practice, grip and glove wear, tee height, body and pain, a hole-by-hole course guide, a 3D golfer, a ball-flight simulator and a screen for comparing your own swing video. Installs to the home screen and works offline.
 
 ## Run it
 
