@@ -366,8 +366,9 @@ go(TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'learn'); window.__ap
 /* ---------- installed phone app: offline copy and install help (only in the home-screen version) ---------- */
 if (document.querySelector('link[rel=manifest]') && 'serviceWorker' in navigator) {
   // new content: the service worker fetches it quietly; this bar lets you switch to it
+  let touched = false; addEventListener('pointerdown', () => touched = true, {once: true, capture: true}); // nothing started yet: update by itself
   const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; const b = go2('New content is ready. Tap to update', () => location.reload(), 'go'); b.id = 'upd'; if (!$('upd')) document.body.prepend(b); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (!touched) return location.reload(); const b = go2('New content is ready. Tap to update', () => location.reload(), 'go'); b.id = 'upd'; if (!$('upd')) document.body.prepend(b); });
   const box = $('phone'), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone; box.hidden = false;
   const line = el('p', {className: 'dim'}), parts = id => [`v/${id}.mp4`, `v/${id}-p.jpg`, `v/${id}.jpg`];
   const missing = async () => { const c = await caches.open('golf-media'), out = []; for (const [id] of VIDS) for (const f of parts(id)) if (!(await c.match(vurl(f)))) out.push(f); return out; };
