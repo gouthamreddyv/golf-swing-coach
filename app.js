@@ -1,5 +1,6 @@
 import {fly, SHOT} from './flight.js';
 import {makeFeed} from './feed.js';
+import {swingPage} from './coach.js';
 import {CATS, PAGES, ANS, SEE, search} from './content.js';
 import {ASQ} from './asquith.js';
 import {CH, MB, vurl} from './chapters.js';
@@ -12,12 +13,17 @@ const CUE = {
   fairway: ['Brush the grass', 'Picture the sole skimming the turf past the ball.', 'var(--gr)'],
   iron: ['Ball, then turf', 'Picture the divot starting in front of the ball.', 'var(--bl)'],
   wedge: ['Turn to the target', 'Picture your shirt buttons facing the target.', 'var(--ye)']};
-const GROUPS = {works: 'What really works', today: 'Before you play', range: 'Driving range', miss: 'Fix my miss', grip: 'Grip, glove and tee', clubs: 'Learn the swing', body: 'Body', course: 'Play smarter'};
+const GROUPS = {home: 'At home', short: 'Chip, pitch, sand', putting: 'Putting', lies: 'Slopes and bad lies', works: 'What really works', today: 'Before you play', range: 'Driving range', miss: 'Fix my miss', grip: 'Grip, glove and tee', clubs: 'Learn the swing', body: 'Body', course: 'Play smarter'};
 const VIDS = [ // id, title, line, group. The feed plays them in this order.
   ['truth', 'What really works', 'Five things that hold up, and tips to skip', 'works'],
   ['warmup', 'Warm up before you play', 'Seven moves and why each one matters', 'today'],
   ['range', 'Use the driving range', 'A 50-ball plan, mats, and taking it to the course', 'range'],
   ['drills', 'Range drills', 'One drill for each miss', 'range'],
+  ['home', 'Golf at home', 'Grip, posture, turn, slow swings, putting', 'home'],
+  ['chip', 'Chip and pitch', 'Setup, which club, how far back', 'short'],
+  ['sand', 'Sand and bounce', 'More bounce or less, and out of the sand', 'short'],
+  ['putt', 'Putting', 'Setup, stroke, slopes, start line', 'putting'],
+  ['lies', 'Different lies', 'Slopes, rough, bare ground, divots', 'lies'],
   ['miss', 'Fix my miss', 'Slice, hook, pull, push, fat, thin, low, high', 'miss'],
   ['grip', 'Grip and glove', 'Knuckles, and what glove wear tells you', 'grip'],
   ['tee', 'Tee height', 'What it changes, club by club', 'grip'],
@@ -123,7 +129,7 @@ function open(id) { scrolls[cur || 'home'] = $('learn').scrollTop; history.pushS
 addEventListener('popstate', e => { const id = e.state?.pg || null; if (tab != 'learn') go('learn'); show(id); $('learn').scrollTop = scrolls[id || 'home'] || 0; });
 function show(id) {
   cur = id; page = null; $('home').hidden = !!id; $('club').hidden = !id; if (!id) { cards(); vids(); return; }
-  const [k, x] = id.split(':'); if (k == 'club') renderClub(x); else if (k == 'a') answer(x); else if (k == 'hole') hole(+x); else if (k == 'asquith') asquith(); else if (k == 'videos') allVideos(); else if (k == 'clubs') clubsPage(); else category(k);
+  const [k, x] = id.split(':'); if (k == 'club') renderClub(x); else if (k == 'a') answer(x); else if (k == 'hole') hole(+x); else if (k == 'asquith') asquith(); else if (k == 'videos') allVideos(); else if (k == 'clubs') clubsPage(); else if (k == 'check') $('club').replaceChildren(back(), ...title('Check my swing', 'Finds the one thing to fix first.'), swingPage({el, open, watch, ANS, openMedia, go})); else category(k);
 }
 const title = (t, d) => [el('h1', {textContent: t}), ...(d ? [el('p', {className: 'dim', textContent: d})] : [])];
 const aCard = id => { const e = ANS[id]; return go2('', () => open(e.g == 'asquith' ? 'asquith' : 'a:' + id), 'card'); };
@@ -163,7 +169,7 @@ function causes(id) {
     box.replaceChildren(el('h3', {textContent: 'What might be causing it'}), el('p', {className: 'dim', textContent: good ? 'Found something that helps. Keep doing it.' : next == null ? ANS[id].pain ? 'None of these changed it, so it may not be golf. Rest it and get it looked at.' : 'None of these changed it. Film your swing in Check me, or ask your coach to look.' : 'Change one thing only, for two sessions. Then mark it.'}), ...all.sort((x, y) => ({y: 0, n: 2}[T[x[1]]] ?? 1) - ({y: 0, n: 2}[T[y[1]]] ?? 1)).map(card));
   }; draw(); return box;
 }
-function answer(id) { const e = ANS[id]; $('club').replaceChildren(back(), ...title(e.t), ...ansBody(id), ...(PAGES[e.g] ? [go2(`More in ${PAGES[e.g].t}`, () => open(e.g))] : [])); }
+function answer(id) { const e = ANS[id]; $('club').replaceChildren(back(), ...title(e.t), ...ansBody(id), ...(e.g == 'check' ? [go2('Check my swing', () => open('check'))] : []), ...(PAGES[e.g] ? [go2(`More in ${PAGES[e.g].t}`, () => open(e.g))] : [])); }
 function clubsPage() { const c = el('div', {className: 'cues'}); $('club').replaceChildren(back(), ...title('Learn the swing', 'Tap a club for everything you need.'), c, el('section', {}, el('h2', {textContent: 'Videos'}), vlist(VIDS.filter(v => v[3] == 'clubs').map(v => v[0]))),
   el('section', {}, el('h2', {textContent: 'Ten minutes, three times a week'}), list('ol', ['Watch one video twice. First follow the hands, then the clubface.', 'Copy it with ten very slow swings, no ball, in front of a mirror or window.', 'Film two swings: one from the front, one from behind your hands, phone at waist height.', 'Compare them in Check me. Fix one thing only, for the whole week.']))); cards(); }
 function allVideos() { $('club').replaceChildren(back(), ...title(`All ${VIDS.length} videos`), ...Object.entries(GROUPS).map(([g, t]) => el('section', {}, el('h2', {textContent: t}), vlist(VIDS.filter(v => v[3] == g).map(v => v[0]))))); }
@@ -329,7 +335,7 @@ function checkControls() {
     if (media.tagName == 'VIDEO') { const D = media.duration || 1, i = slider('Your video', 0, D, .001, media.currentTime || 0, v => media.currentTime = v); const step = n => { media.currentTime = Math.max(0, Math.min(D, media.currentTime + n / 30)); i.lastChild.value = media.currentTime; }; k.push(i, row(btn('Back a frame', () => step(-1)), btn('Next frame', () => step(1)))); }
     k.push(slider('Model position', 1, 10, .002, s, v => { s = v; draw(); }), slider('Model strength', 0, 1, .01, ghost.o, v => { ghost.o = v; draw(); }), row(...[['Address', 1], ['Top', 4], ['Slot', 5], ['Shaft level', 6], ['Impact', 7]].map(([t, q]) => btn(t, () => { s = q; controls(); draw(); })), btn('Mirror', () => { ghost.flip *= -1; draw(); })));
   } else k.push(el('p', {textContent: 'Film with the phone at waist height, about four steps away. From the front: face your chest. From behind: stand in line with your hands, looking at the target. Slow motion works best.', style: 'color:var(--dim)'}));
-  k.push(row(...(media && ask ? [btn('Ask Claude about this frame', askClaude, 'go')] : []), pick), inp); if (ans) k.push(ansEl); k.push(log); return k;
+  if (!window.claude?.use) k.push(row(btn('Find my main fault', () => open('check')))); k.push( row(...(media && ask ? [btn('Ask Claude about this frame', askClaude, 'go')] : []), pick), inp); if (ans) k.push(ansEl); k.push(log); return k;
 }
 let ans = ''; const ansEl = el('div', {id: 'ans'});
 async function askClaude() {
