@@ -18,7 +18,8 @@ Then open http://localhost:8080.
 - `asquith.js` course guide data (scorecard, bunkers, ponds, plan for each hole)
 - `chapters.js` video lengths, chapter starts, sizes, and `REV` for replacing a video
 - `app.js` home page, pages, 3D controls, offline saving
-- `feed.js` the swipeable video feed
+- `parts.js` a short name for every part of every video
+- `feed.js` the video player: plays one part or one video, then stops
 - `kin.js` swing positions, `scene.js` the 3D golfer
 - `coach.js` the swing check screen, `track.js` finds the body in the video, `swingcheck.js` measures it and names one fault
 - `pose/` the body-finding engine and model, loaded only when the swing check is first used

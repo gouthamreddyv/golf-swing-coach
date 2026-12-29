@@ -81,10 +81,9 @@ const mins = n => n < 100 ? `${Math.round(n / 5) * 5} seconds` : `${Math.floor(n
 function vids() { document.querySelectorAll('.vlist').forEach(b => b.replaceChildren(...b.dataset.ids.split(' ').map(vrow))); }
 const vlist = ids => { const b = el('div', {className: 'vlist'}); b.dataset.ids = ids.join(' '); b.replaceChildren(...ids.map(vrow)); return b; };
 async function mark(id, v) { done = {...done, [id]: v}; store.set('done', done); vids(); if (db) try { await db.doc('progress/main').set({done}); } catch {} }
-const feed = makeFeed($('watch'), VIDS, {onWatched: id => mark(id, true), isDone: id => !!done[id]});
-let openId = null, openAt = 0;
-let fromPage = false, openEnd = 0;
-function watch(id, ch) { openId = id; openAt = ch ? (CH[id]?.at[ch] ?? 0) : 0; openEnd = ch != null && CH[id] ? CH[id].at[ch + 1] ?? 0 : 0; if (tab == 'learn') { scrolls[cur || 'home'] = $('learn').scrollTop; fromPage = true; history.pushState({pg: cur}, '', '#watch'); } go('watch'); }
+const feed = makeFeed($('watch'), VIDS, {onWatched: id => mark(id, true), isDone: id => !!done[id], onAll: () => open('videos')});
+let openId = null, openCh = null, fromPage = false;
+function watch(id, ch) { openId = id; openCh = ch ?? null; if (tab == 'learn') { scrolls[cur || 'home'] = $('learn').scrollTop; fromPage = true; history.pushState({pg: cur}, '', '#watch'); } go('watch'); }
 
 /* ---------- one page per club ---------- */
 const INFO = {
@@ -127,7 +126,7 @@ const back = () => go2('‹ Back', () => history.state?.pg ? history.back() : sh
 const list = (tag, a) => el(tag, {}, ...a.map(x => el('li', {textContent: x})));
 const play$ = (t, id, ch) => go2(t, () => watch(id, ch), 'go');
 let cur = null; const scrolls = {};
-function open(id) { scrolls[cur || 'home'] = $('learn').scrollTop; history.pushState({pg: id}, '', '#learn'); if (tab != 'learn') go('learn'); show(id); $('learn').scrollTop = 0; }
+function open(id) { if (tab == 'learn') scrolls[cur || 'home'] = $('learn').scrollTop; history[tab == 'watch' ? 'replaceState' : 'pushState']({pg: id}, '', '#learn'); if (tab != 'learn') go('learn'); show(id); $('learn').scrollTop = 0; }
 addEventListener('popstate', e => { const id = e.state?.pg || null; if (tab != 'learn') go('learn'); show(id); $('learn').scrollTop = scrolls[id || 'home'] || 0; });
 function show(id) {
   setTimeout(() => { const h = $('club').querySelector('h1'); document.title = (id && h ? h.textContent + ' | ' : '') + 'Golf swing coach'; if (id && h) { h.tabIndex = -1; h.focus({preventScroll: true}); } });
@@ -219,7 +218,7 @@ const ROOT = {home: null, practise: 'tab:practise', play: 'tab:play', learn: 'ta
 const SECT = {miss: 'home', body: 'home', home: 'practise', range: 'practise', today: 'practise', guide: 'practise', course: 'play', lies: 'play', asquith: 'play', hole: 'play', dist: 'play', check: 'check', settings: 'home', m: 'home'};
 function section() { if (tab == 'check') return 'check'; if (isLab()) return 'learn'; if (!cur) return 'home'; const [k, x] = cur.split(':'); return k == 'tab' ? x : k == 'a' ? SECT[ANS[x].g] || 'learn' : SECT[k] || 'learn'; }
 const IC = {home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', practise: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>', play: '<path d="M7 21V3l11 4.500L7 12M4 21h9"/>', learn: '<path d="M12 6c-2-2-5-2-8-1.500V19c3-.500 6-.500 8 1.500 2-2 5-2 8-1.500V4.500C17 4 14 4 12 6zM12 6v14"/>', check: '<path d="M4 7h11v10H4zM15 11l5-3v8l-5-3"/>'};
-function nav() { const s = section(); $('nav').replaceChildren(...Object.keys(ROOT).map(k => { const b = go2('', () => { const r = ROOT[k]; if (tab == 'learn' && cur == r) return $('learn').scrollTo({top: 0, behavior: 'smooth'}); if (r) return open(r); history.pushState(null, '', '#learn'); if (tab != 'learn') go('learn'); show(null); $('learn').scrollTop = 0; });
+function nav() { const s = section(); $('nav').replaceChildren(...Object.keys(ROOT).map(k => { const b = go2('', () => { const r = ROOT[k]; if (tab == 'learn' && cur == r) return $('learn').scrollTo({top: 0, behavior: 'smooth'}); if (r) return open(r); history[tab == 'watch' ? 'replaceState' : 'pushState'](null, '', '#learn'); if (tab != 'learn') go('learn'); show(null); $('learn').scrollTop = 0; });
   b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg><span>${k[0].toUpperCase() + k.slice(1)}</span>`; if (k == s) b.setAttribute('aria-current', 'page'); return b; })); }
 // the page title and Back stay at the top while you scroll
 function dress() { const c = $('club'), h = c.querySelector(':scope > h1'), b = c.querySelector(':scope > .bk'); if (!h || c.querySelector('.bar')) return; const bar = el('div', {className: 'bar'}); c.prepend(bar); if (b) { b.textContent = ''; b.ariaLabel = 'Back'; b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'; bar.append(b); } bar.append(h); }
@@ -464,7 +463,7 @@ const hints = () => { const k = hintKind(); helpBtn.hidden = !k || k == 'watch';
 const TABS = {learn: 'Home', watch: 'Watch', setup: 'Set up', swing: 'Swing', ball: 'Ball', check: 'Check me'};
 async function go(t) {
   if (t != 'watch') fromPage = false;
-  tab = t; play = 0; hold = false; voice?.stop?.(); $('watch').hidden = t != 'watch'; $('learn').hidden = t != 'learn'; $('lab').hidden = !isLab(t); if (t == 'watch') { feed.open(openId, openAt, openEnd, fromPage ? () => history.back() : () => go('learn')); openId = null; openAt = openEnd = 0; } else feed.close(); if (media) media.hidden = t != 'check';
+  tab = t; play = 0; hold = false; voice?.stop?.(); $('watch').hidden = t != 'watch'; $('learn').hidden = t != 'learn'; $('lab').hidden = !isLab(t); if (t == 'watch') { feed.open(openId, openCh, fromPage ? () => history.back() : () => go('learn'), cur && $('club').querySelector('h1')?.textContent || 'Home'); openId = openCh = null; } else feed.close(); if (media) media.hidden = t != 'check';
   nav(); document.body.classList.toggle('full', t == 'watch'); if (location.hash.slice(1) != t) history[t != 'learn' && location.hash.slice(1) == 'learn' ? 'pushState' : 'replaceState'](t == 'learn' && cur ? {pg: cur} : null, '', '#' + t); if (!isLab(t)) return hints(); if (t == 'ball' && view.ball == 'strike') s = 7; controls();
   if (!G3) { try { await load3d(); } catch (e) { $('load').textContent = 'The 3D golfer could not load. Check your connection and reopen this page.'; console.error(e); return; } } size(); controls(); hints(); if (!is3d()) hit();
 }
