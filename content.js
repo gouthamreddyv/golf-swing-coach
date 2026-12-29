@@ -203,7 +203,7 @@ export function search(q) {
   const r = IDX.map(({id, e, k, t}) => {
     let s = 0;
     for (const x of w) { let best = 0; for (const y of k) { const m = near(x, y); if (m) best = Math.max(best, m * (1 + 2 / (DF[y] || 1))); } for (const y of t) { const m = near(x, y); if (m) best = Math.max(best, m * (1.4 + 2 / (DF[y] || 1))); } s += best; }
-    if (e.g == 'clubs') s *= .75; if (id == 'mat') s *= 1.6; if (hurt) s = e.pain ? s * 1.6 : s * .35; else if (e.pain) s *= .6;
+    if (e.g == 'clubs') s *= .75; if (id == 'mat') s *= 1.6; if (hurt) s = e.pain ? s * 1.6 : s * .35; else if (e.pain) s *= .6; if (id == 'rightnow') s = 0; // only by asking for it
     return {id, s};
   });
   const add = (id, n) => { const x = r.find(y => y.id == id); x.s += n; };
