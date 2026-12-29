@@ -1,6 +1,6 @@
 // Bump VERSION when app files change. Videos live in their own cache so an update never re-downloads them.
 // A video that changes gets a new number in REV (chapters.js), which gives it a new address.
-const VERSION = 'golf-shell-3', MEDIA = 'golf-media';
+const VERSION = 'golf-shell-4', MEDIA = 'golf-media';
 const SHELL = ['./', 'index.html', 'app.js', 'content.js', 'asquith.js', 'chapters.js', 'feed.js', 'scene.js', 'kin.js', 'flight.js', 'range.js', 'hands.json', 'body.json', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png', 'icon-512.png', 'lib/three.module.js', 'lib/three.core.js', 'lib/OrbitControls.js', 'lib/inter.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('golf-shell') && n != VERSION).map(n => caches.delete(n)))).then(() => self.clients.claim())));

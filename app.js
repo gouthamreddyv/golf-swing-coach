@@ -1,6 +1,6 @@
 import {fly, SHOT} from './flight.js';
 import {makeFeed} from './feed.js';
-import {CATS, PAGES, ANS, search} from './content.js';
+import {CATS, PAGES, ANS, SEE, search} from './content.js';
 import {ASQ} from './asquith.js';
 import {CH, MB, vurl} from './chapters.js';
 import {drawRange, drawSide, drawFacePath} from './range.js';
@@ -142,10 +142,21 @@ function ticks(c) { // a session you can tick off; it clears itself the next day
   return el('div', {className: 'tab'}, ...c.table.map(([a, b], i) => { const x = el('button', {onclick: () => { st.on[i] = !st.on[i]; store.set('tick-' + c.tick, st); x.setAttribute('aria-pressed', !!st.on[i]); m.textContent = st.on[i] ? '✓' : ''; }}), m = el('i', {textContent: st.on[i] ? '✓' : ''}); x.className = 'tk'; x.setAttribute('aria-pressed', !!st.on[i]); x.append(m, el('span', {textContent: a}), el('b', {textContent: b})); return x; }));
 }
 function ansBody(id) {
-  const e = ANS[id], k = [el('p', {textContent: e.a})]; if (e.now) k.push(el('h3', {textContent: e.pain ? 'What often helps' : e.g == 'miss' ? 'Try now' : 'Do this'}), list('ul', e.now)); if (e.fix) k.push(el('h3', {textContent: e.pain ? 'Longer term' : 'At the range'}), list('ul', e.fix));
+  const e = ANS[id], k = [el('p', {textContent: e.a})]; if (e.c) k.push(causes(id)); if (e.now) k.push(el('h3', {textContent: e.g == 'miss' ? 'Try now' : 'Do this'}), list('ul', e.now)); if (e.fix) k.push(el('h3', {textContent: 'At the range'}), list('ul', e.fix));
   if (e.ask) k.push(el('h3', {textContent: 'Ask yourself'}), el('p', {textContent: e.ask}));
-  if (e.pain) k.push(el('p', {className: 'warn', textContent: 'This is general golf information, not a diagnosis. Sharp pain, numbness, weakness, or pain that will not settle: stop and see a doctor or physio.'}));
+  if (e.pain) k.push(el('p', {className: 'dim', textContent: SEE}));
   const acts = el('div', {className: 'acts'}); if (e.club) acts.append(go2(`Open ${CLUBS[e.club].toLowerCase()} page`, () => open('club:' + e.club))); if (e.v) acts.prepend(play$('Watch this part', ...e.v)); if (e.v2) acts.append(go2(e.v2[0], () => watch(e.v2[1], e.v2[2]))); if (e.g == 'asquith') acts.append(go2('Open the course guide', () => open('asquith'), 'go')); k.push(acts); return k;
+}
+// possible causes, tested one at a time; results stay on this phone
+let tried = store.get('tried', {});
+function causes(id) {
+  const box = el('div', {className: 'causes'}), draw = () => {
+    const T = tried[id] || {}, all = ANS[id].c.map((c, i) => [c, i]), next = all.find(([, i]) => !T[i])?.[1], good = all.some(([, i]) => T[i] == 'y');
+    const card = ([[why, check, fix], i]) => { const st = T[i], set = v => { tried = {...tried, [id]: {...T, [i]: st == v ? '' : v}}; store.set('tried', tried); draw(); };
+      const b = (t, v) => { const x = go2(t, () => set(v)); x.setAttribute('aria-pressed', st == v); return x; };
+      return el('div', {className: 'cause ' + (st || '')}, el('b', {textContent: why}), el('p', {}, el('i', {textContent: 'Check  '}), check), el('p', {}, el('i', {textContent: 'Try  '}), fix), el('div', {className: 'acts'}, b('Helped', 'y'), b('No change', 'n'))); };
+    box.replaceChildren(el('h3', {textContent: 'What might be causing it'}), el('p', {className: 'dim', textContent: good ? 'Found something that helps. Keep doing it.' : next == null ? ANS[id].pain ? 'None of these changed it, so it may not be golf. Rest it and get it looked at.' : 'None of these changed it. Film your swing in Check me, or ask your coach to look.' : 'Change one thing only, for two sessions. Then mark it.'}), ...all.sort((x, y) => ({y: 0, n: 2}[T[x[1]]] ?? 1) - ({y: 0, n: 2}[T[y[1]]] ?? 1)).map(card));
+  }; draw(); return box;
 }
 function answer(id) { const e = ANS[id]; $('club').replaceChildren(back(), ...title(e.t), ...ansBody(id), ...(PAGES[e.g] ? [go2(`More in ${PAGES[e.g].t}`, () => open(e.g))] : [])); }
 function clubsPage() { const c = el('div', {className: 'cues'}); $('club').replaceChildren(back(), ...title('Learn the swing', 'Tap a club for everything you need.'), c, el('section', {}, el('h2', {textContent: 'Videos'}), vlist(VIDS.filter(v => v[3] == 'clubs').map(v => v[0]))),
@@ -197,7 +208,7 @@ function find() {
 let askT = null; use('sample').then(a => { askT = a; if (a && box.value) find(); });
 function claudeBox(q) {
   const out = el('div', {className: 'best', hidden: true, style: 'white-space:pre-wrap'}), b = go2('Ask Claude about this', async () => { b.disabled = true; out.hidden = false; out.textContent = 'Thinking…';
-    try { const r = await askT([{role: 'user', content: `You are a careful golf coach inside a lesson app. A right-handed club golfer typed: "${q}". Answer in plain text under 90 words: what is probably happening, one thing to try now, one range drill. If it is about pain, do not diagnose; say what in golf commonly loads that area and when to see a doctor or physio. If it is not about golf, say so kindly.`}], {onText: z => out.textContent = z.text}); out.textContent = r.text; } catch { out.textContent = 'That did not go through. Try again in a minute.'; } b.disabled = false; });
+    try { const r = await askT([{role: 'user', content: `You are a careful golf coach inside a lesson app. A right-handed club golfer typed: "${q}". Answer in plain text under 90 words: two or three things that might be causing it, how to check each, and one change to try first. If it is about pain, stick to golf causes and changes, do not diagnose, and say to stop if it is sharp, numb or getting worse. If it is not about golf, say so kindly.`}], {onText: z => out.textContent = z.text}); out.textContent = r.text; } catch { out.textContent = 'That did not go through. Try again in a minute.'; } b.disabled = false; });
   return el('div', {}, b, out);
 }
 box.oninput = find; $('qx').onclick = () => { box.value = ''; find(); box.focus(); }; $('qf').onsubmit = e => { e.preventDefault(); box.blur(); };
