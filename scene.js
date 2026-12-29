@@ -133,7 +133,7 @@ export class Golfer{
  set(s,o={}){const S=this.S,p=S.pose(s),b=p.b;
   if(o.lie||o.aim){const X=[1,0,0],th=-(o.lie||0)*Math.PI/180,rx=v=>[v[0],v[1]*Math.cos(th)-v[2]*Math.sin(th),v[1]*Math.sin(th)+v[2]*Math.cos(th)];
    const pv=[0,p.head[1],p.head[2]+((o.lie||0)<0?.085*HS:0)];p.d=rx(p.d);p.f=rx(p.f);p.t=rx(p.t);p.N=rx(p.N);p.H=V.add(pv,rx(V.sub(p.H,pv)));p.head=V.add(p.H,V.mul(p.d,S.Le));
-   if(o.aim){const a=o.aim*Math.PI/180,g=new THREE.Vector3(...p.d);const ro=v=>new THREE.Vector3(...v).applyAxisAngle(g,-a*(S.sgn||1)).toArray();p.f=ro(p.f);p.t=ro(p.t)}}
+   if(o.aim){const a=o.aim*Math.PI/180,g=new THREE.Vector3(...p.d);const ro=v=>new THREE.Vector3(...v).applyAxisAngle(g,a).toArray();p.f=ro(p.f);p.t=ro(p.t)}}
   this.p=p;
   const M=(x,y,z,o)=>new THREE.Matrix4().makeBasis(v3(x),v3(y),v3(z)).setPosition(...o);
   const ap=(q,m)=>{m.decompose(q.position,q.quaternion,new THREE.Vector3())};

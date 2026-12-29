@@ -1,29 +1,32 @@
 // Check my swing: pick a video, find the body, show one fault on your own picture.
 import {track, grab} from './track.js';
 import {measure, faults} from './swingcheck.js';
-const BALL = [['', 'Not sure'], ['ok', 'Straight'], ['right', 'Went right'], ['left', 'Went left'], ['fat', 'Ground first'], ['thin', 'Topped or thin']];
-const BA = {right: ['slice', 'The camera cannot see your clubface. That is most likely what sent it right, so check your grip and aim too.'], left: ['hook', 'The camera cannot see your clubface. That is most likely what sent it left, so check your grip and aim too.'], fat: ['fat', 'Hitting the ground first'], thin: ['thin', 'Thin shots']};
+const BALL = [['', 'Not sure'], ['ok', 'Straight'], ['slice', 'Bent right'], ['push', 'Straight right'], ['hook', 'Bent left'], ['pull', 'Straight left'], ['fat', 'Ground first'], ['thin', 'Topped or thin']];
+const BA = {slice: ['slice', 'The camera cannot see your clubface. That is most likely what bent it, so check your grip too.'], hook: ['hook', 'The camera cannot see your clubface. That is most likely what bent it, so check your grip too.'], push: ['push', 'It started right and stayed there. Check your aim and ball position first.'], pull: ['pull', 'It started left and stayed there. Check your aim and ball position first.'], fat: ['fat', 'Hitting the ground first'], thin: ['thin', 'Thin shots']};
 const F = {
   sway: {t: 'You drift away from the target', a: 'sway', see: r => `Your hips slide back about ${r(5)} cm going up. Good players move only a few.`, feel: 'Turn inside a barrel: do not bump the back of it.', key: 'Dashed line: where your hips started. Dot: where they went.', d: ['Turn drill', 'home', 4]},
-  hang: {t: 'You hang back at the ball', a: 'hangback', see: () => 'At the ball, your hips have not moved past where they started.', feel: 'Throwing a ball: step onto your front foot, then throw.', key: 'Dashed line: where your hips started. They should be ahead of it here.', d: ['Step drill', 'drills', 4]},
+  hang: {t: 'You hang back at the ball', a: 'hangback', see: () => 'At the ball, too much of you is still behind it.', feel: 'Throwing a ball: step onto your front foot, then throw.', key: 'Dashed line: where your hips started. They should be ahead of it here.', d: ['Step drill', 'drills', 4]},
   stand: {t: 'You stand up through the ball', a: 'standup', see: () => 'Your hips move toward the ball and your body rises.', feel: 'Keep your back pockets on a wall as you turn.', key: 'Dashed line: where your seat started. A gap means you moved off it.', d: ['Wall drill', 'home', 2]},
   finish: {t: 'You do not get to your front foot', a: 'finish', see: () => 'Your back heel is still down at the finish.', feel: 'You could walk to the target after the swing.', key: 'Circle: your back foot. Only the toe should be down.', d: ['Finish drill', 'home', 7]}};
 const ERR = {
   body: ['I could not see your whole body well', 'Film the whole body, in good light, with nobody else in the picture.'], cut: ['Part of you is outside the picture', 'Stand further back, so there is space above your head and below your feet.'], swing: ['I could not find a full swing in this video', 'Trim it to one full swing, from standing still to the finish. Chips and putts are too small for this check.'],
   start: ['The video starts too late', 'Begin recording before you start the swing.'], cam: ['The camera moved', 'Lean the phone on your bag or a bottle. It has to stay still.'], angle: ['The camera is at an angle', 'Film from straight in front of your chest, or from straight behind your hands.'],
   long: ['This video is too long', 'Trim it to one swing in your Photos app, then try again. 40 seconds is the most, and slow motion counts.'], file: ['This phone could not open that video', 'Try one from your camera, not a download.'], engine: ['The swing check did not load', 'It needs a connection the first time.']};
-let ball = '';
+let ball = '', kept = null;
+const past = () => { try { return JSON.parse(localStorage.getItem('checks')) || []; } catch { return []; } };
 export function swingPage({el, open, watch, ANS, openMedia, go}) {
+  if (kept) return kept; // coming back from a drill keeps your result
   const box = el('div', {className: 'chk'}), btn = (t, fn, c = '') => el('button', {textContent: t, onclick: fn, className: c}), P = (t, c = '') => el('p', {textContent: t, className: c}); let run = 0;
   const inp = el('input', {type: 'file', accept: 'video/*', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) analyse(f); }});
-  const start = () => {
+  const start = () => { delete box.dataset.done; const old = past();
     const chips = el('div', {className: 'acts'}, ...BALL.map(([v, t]) => { const b = btn(t, () => { ball = v; chips.childNodes.forEach(x => x.setAttribute('aria-pressed', x == b)); }); b.setAttribute('aria-pressed', ball == v); return b; }));
     box.replaceChildren(el('section', {}, el('h2', {textContent: '1. Film one swing'}), el('ul', {}, ...['Phone still, at waist height. Lean it on your bag.', 'From straight in front, or from behind your hands.', 'Whole body in the picture, with space around you.', 'Slow motion if you can. Start before you move.'].map(t => el('li', {textContent: t})))),
       el('section', {}, el('h2', {textContent: '2. What did the ball do?'}), chips), el('section', {}, el('h2', {textContent: '3. Choose the video'}), el('div', {className: 'acts'}, btn('Choose video', () => inp.click(), 'go')), inp,
         P('Your video stays on this phone. The first check downloads about 23 MB, then it works offline.', 'dim')),
-      el('section', {}, el('h2', {textContent: 'What it can and cannot see'}), P('It can see: drifting back, hanging back, standing up, and your finish.'), P('It cannot see: your clubface, your grip, or where you hit the ball on the face. It has been tested on very few real golfers so far, so treat it as a hint. Your coach comes first.', 'dim')));
+      el('section', {}, el('h2', {textContent: 'What it can and cannot see'}), P('It can see: drifting back, hanging back, standing up, and your finish.'), P('It cannot see: your clubface, your grip, your swing path, or where you hit the ball on the face. It has been tested on very few real golfers so far, so treat it as a hint. Your coach comes first.', 'dim')),
+      ...(old.length ? [el('section', {}, el('h2', {textContent: 'Past checks'}), el('ul', {}, ...old.slice(0, 8).map(q => el('li', {textContent: `${new Date(q.d).toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}, from ${q.v == 'front' ? 'the front' : 'behind'}: ${q.f ? F[q.f].t : 'nothing big'}`}))))] : []));
   };
-  const fail = (k, f) => box.replaceChildren(el('div', {className: 'cause'}, el('b', {textContent: ERR[k][0]}), P(ERR[k][1])), el('div', {className: 'acts'}, btn('Try another video', () => inp.click(), 'go'), ...(f && !['file', 'engine'].includes(k) ? [btn('Compare it by eye', () => { openMedia(f); go('check'); })] : []), btn('How to film', start)), inp);
+  const fail = (k, f) => box.replaceChildren(el('div', {className: 'cause'}, el('b', {textContent: ERR[k][0]}), P(ERR[k][1])), el('div', {className: 'acts'}, btn('Try another video', () => inp.click(), 'go'), ...(f && !['file', 'engine'].includes(k) ? [btn('Compare it by eye', async () => { await go('check'); openMedia(f); })] : []), btn('How to film', start)), inp);
   async function analyse(file) {
     const me = ++run, bar = el('i'), msg = P('Opening your video…'), url = URL.createObjectURL(file), v = el('video', {muted: true, playsInline: true, preload: 'auto'}); v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
     box.replaceChildren(msg, el('div', {className: 'pbar', role: 'progressbar'}, bar), el('div', {className: 'acts'}, btn('Stop', () => { run++; start(); })), inp); box.append(v); v.className = 'hid';
@@ -44,13 +47,15 @@ export function swingPage({el, open, watch, ANS, openMedia, go}) {
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', f ? q.t : 'Your swing at the ball'); c.className = 'shot'; const good = r.view == 'front' ? [['sway', 'No big drift back'], ['hang', 'You move onto your front foot'], ...(r.finished ? [['finish', 'You reach your finish']] : [])] : [['stand', 'No clear standing up']];
     const other = r.view == 'front' ? 'behind your hands' : 'the front', ok = good.filter(([i]) => !fs.some(z => z.id == i)), out = [];
     if (f) out.push(P('Work on this first', 'k'), el('h2', {textContent: q.t}), c, P(q.key, 'dim'), P(q.see(n => Math.round(f.cm / n) * n)), el('p', {className: 'pic'}, el('i', {textContent: 'Picture it'}), q.feel), el('div', {className: 'acts'}, btn('Watch: ' + q.d[0], () => watch(q.d[1], q.d[2]), 'go'), btn('How to fix it', () => open('a:' + q.a))));
-    else out.push(P('From this side', 'k'), el('h2', {textContent: 'Nothing big stands out'}), c, P(`That is a good sign. Film one from ${other} too, because each side shows different things.`));
-    if (BA[ball]) { const [id, tx] = BA[ball]; out.push(el('div', {className: 'cause'}, el('b', {textContent: ANS[id].t}), P(ball == 'fat' || ball == 'thin' ? (f?.id == 'hang' || f?.id == 'sway' || f?.id == 'stand' ? 'This fits what the video shows. Fix the one above first.' : 'The video does not show a clear cause, so work down this list.') : tx), el('div', {className: 'acts'}, btn('See the causes', () => open('a:' + id))))); }
+    else out.push(P('From this side', 'k'), el('h2', {textContent: 'Nothing big stands out'}), ...say(), c, P(`From here it ${r.view == 'front' ? 'checked three things: drifting back, hanging back and your finish' : 'checked one thing: standing up'}. It did not check your swing path, clubface or strike. Film one from ${other} too.`));
+    if (f) out.push(...say());
+    function say() { if (!BA[ball]) return []; const [id, tx] = BA[ball]; return [el('div', {className: 'cause'}, el('b', {textContent: ANS[id].t}), P(ball == 'fat' || ball == 'thin' ? (f?.id == 'hang' || f?.id == 'sway' || f?.id == 'stand' ? 'This fits what the video shows. Fix the one above first.' : 'The video does not show a clear cause, so work down this list.') : tx), el('div', {className: 'acts'}, btn('See the causes', () => open('a:' + id))))]; }
     if (ok.length) out.push(el('h3', {textContent: 'Looks fine'}), el('ul', {}, ...ok.map(([, t]) => el('li', {textContent: t}))));
     if (r.real) out.push(P('This was filmed at normal speed, so the hit is a bit blurred. Slow motion gives a better answer.', 'dim'));
-    out.push(P('One swing can fool anyone. Check two or three before you change something.', 'dim'), el('div', {className: 'acts'}, btn('Check another swing', () => inp.click(), 'go'), btn('Compare it by eye', () => { openMedia(file); go('check'); }), btn('How to film', start)), inp);
+    out.push(P('One swing can fool anyone. Check two or three before you change something.', 'dim'), el('div', {className: 'acts'}, btn('Check another swing', () => inp.click(), 'go'), btn('Compare it by eye', async () => { await go('check'); openMedia(file); }), btn('How to film', start)), inp);
+    try { localStorage.setItem('checks', JSON.stringify([{d: Date.now(), v: r.view, f: f?.id || ''}, ...past()].slice(0, 20))); } catch {}
     box.replaceChildren(...out); box.dataset.done = f ? f.id : 'ok';
   }
   if (window.claude?.use) box.replaceChildren(el('div', {className: 'cause'}, el('b', {textContent: 'Use the phone app for this one'}), P('Finding your body in a video only works in the phone app. Here you can compare your swing with the model by eye.')), el('div', {className: 'acts'}, el('a', {className: 'card', href: 'https://gouthamreddyv.github.io/golf-swing-coach/', target: '_blank', rel: 'noopener', textContent: 'Open the phone app'}), btn('Compare it by eye', () => go('check'))));
-  else start(); return box;
+  else start(); return kept = box;
 }
